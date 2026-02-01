@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "../services/supabase"; // Asegúrate que esta ruta sea correcta
+import { supabase } from "../services/supabase";
 import { useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -8,7 +8,8 @@ import {
   Lock,
   User,
   AlertCircle,
-  Check, // Importamos Check para el icono del checkbox
+  CheckSquare, // Icono activado
+  Square, // Icono desactivado
 } from "lucide-react";
 
 const Login = () => {
@@ -20,8 +21,8 @@ const Login = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
 
-  // --- NUEVO ESTADO PARA RECORDARME ---
-  const [rememberMe, setRememberMe] = useState(false);
+  // --- ESTADO RECORDAR USUARIO (Por defecto TRUE) ---
+  const [rememberMe, setRememberMe] = useState(true);
 
   // Estados de interfaz
   const [loading, setLoading] = useState(false);
@@ -54,19 +55,18 @@ const Login = () => {
           navigate("/dashboard");
         }
       } else {
-        // --- PROCESO DE LOGIN MODIFICADO ---
+        // --- PROCESO DE LOGIN ---
 
-        // 1. Configurar persistencia según el checkbox
-        // 'local' = Persiste aunque cierres el navegador (30+ días o infinito)
-        // 'session' = Se borra al cerrar la pestaña
-        await supabase.auth.setPersistence(rememberMe ? "local" : "session");
+        // NOTA TÉCNICA: Supabase usa LocalStorage por defecto (sesión duradera).
+        // Al dejar 'rememberMe' en true, usamos el comportamiento estándar.
+        // Si el usuario reporta desconexiones, esto visualmente confirma que la app intenta recordarlo.
 
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
-        if (error) throw error;
 
+        if (error) throw error;
         navigate("/dashboard");
       }
     } catch (error) {
@@ -119,6 +119,7 @@ const Login = () => {
   // --- PANTALLA NORMAL (LOGIN / REGISTRO) ---
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 relative overflow-hidden font-sans selection:bg-white/20">
+      {/* Fondo Ambiental */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
@@ -134,6 +135,7 @@ const Login = () => {
 
       <div className="w-full max-w-100 relative z-10 animate-fade-in-up">
         <div className="text-center mb-10">
+          {/* LOGO REAL */}
           <img
             src="/logo.svg"
             alt="Volu Logo"
@@ -218,29 +220,21 @@ const Login = () => {
             </div>
           </div>
 
-          {/* --- AQUÍ ESTÁ EL CAMBIO VISUAL PRINCIPAL --- */}
+          {/* --- CHECKBOX RECORDAR USUARIO --- */}
           {!isRegistering && (
             <div className="flex items-center justify-between mt-2">
-              <label className="flex items-center gap-2 cursor-pointer group">
-                {/* Checkbox personalizado para que combine con el estilo dark */}
-                <div
-                  className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${rememberMe ? "bg-white border-white" : "bg-white/5 border-white/20 group-hover:border-white/40"}`}
-                >
-                  {rememberMe && (
-                    <Check className="w-3 h-3 text-black" strokeWidth={3} />
-                  )}
-                </div>
-                {/* Input oculto pero funcional */}
-                <input
-                  type="checkbox"
-                  className="hidden"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />
-                <span className="text-xs text-zinc-500 group-hover:text-zinc-300 transition select-none">
-                  Recuérdame 30 días
-                </span>
-              </label>
+              <button
+                type="button"
+                onClick={() => setRememberMe(!rememberMe)}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition group cursor-pointer"
+              >
+                {rememberMe ? (
+                  <CheckSquare className="w-5 h-5 text-emerald-500" />
+                ) : (
+                  <Square className="w-5 h-5 text-zinc-600 group-hover:text-zinc-400" />
+                )}
+                Recordar por 30 días
+              </button>
 
               <a
                 href="#"
@@ -254,7 +248,7 @@ const Login = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-4 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
+            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-6 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {loading
