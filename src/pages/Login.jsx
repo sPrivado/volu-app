@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { supabase } from "../services/supabase";
+// Importamos los tipos de persistencia
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+} from "@supabase/supabase-js";
 import { useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -7,8 +12,9 @@ import {
   Mail,
   Lock,
   User,
-  CheckCircle2,
   AlertCircle,
+  CheckSquare, // Icono para el checkbox activado
+  Square, // Icono para el checkbox desactivado
 } from "lucide-react";
 
 const Login = () => {
@@ -20,10 +26,13 @@ const Login = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
 
+  // Estado para Recordar Usuario (Por defecto true)
+  const [rememberMe, setRememberMe] = useState(true);
+
   // Estados de interfaz
   const [loading, setLoading] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
-  const [needsVerification, setNeedsVerification] = useState(false); // <--- NUEVO ESTADO
+  const [needsVerification, setNeedsVerification] = useState(false);
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -31,7 +40,7 @@ const Login = () => {
 
     try {
       if (isRegistering) {
-        // --- PROCESO DE REGISTRO ---
+        // --- REGISTRO ---
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -45,14 +54,21 @@ const Login = () => {
 
         if (error) throw error;
 
-        // Si el registro es exitoso y requiere confirmación, Supabase devuelve user pero session es null
         if (data.user && !data.session) {
-          setNeedsVerification(true); // Mostramos la pantalla de "Revisa tu correo"
+          setNeedsVerification(true);
         } else if (data.session) {
-          navigate("/dashboard"); // Si por alguna razón no pidió correo, entra directo
+          navigate("/dashboard");
         }
       } else {
-        // --- PROCESO DE LOGIN ---
+        // --- LOGIN CON PERSISTENCIA DINÁMICA ---
+
+        // Configurar persistencia según el checkbox
+        const persistenceMode = rememberMe
+          ? browserLocalPersistence // 30 días (LocalStorage)
+          : browserSessionPersistence; // Solo esta sesión (SessionStorage)
+
+        await supabase.auth.setPersistence(persistenceMode);
+
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -61,7 +77,6 @@ const Login = () => {
         navigate("/dashboard");
       }
     } catch (error) {
-      // Manejo de errores amigable
       let msg = error.message;
       if (msg.includes("Email not confirmed"))
         msg = "Tu correo no ha sido confirmado aún. Revísalo.";
@@ -76,7 +91,6 @@ const Login = () => {
   if (needsVerification) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 font-sans relative overflow-hidden">
-        {/* Fondo (Mismo estilo) */}
         <div className="fixed inset-0 z-0 pointer-events-none">
           <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
           <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
@@ -128,9 +142,12 @@ const Login = () => {
 
       <div className="w-full max-w-100 relative z-10 animate-fade-in-up">
         <div className="text-center mb-10">
-          <div className="w-12 h-12 bg-linear-to-br from-white to-zinc-400 rounded-xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-white/5">
-            <div className="w-5 h-5 bg-black rounded-full"></div>
-          </div>
+          {/* LOGO REAL */}
+          <img
+            src="/logo.svg"
+            alt="Volu Logo"
+            className="w-12 h-12 mx-auto mb-6 drop-shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+          />
           <h2 className="text-2xl font-medium tracking-tight text-white mb-2">
             {isRegistering ? "Crear Cuenta" : "Acceder a Volu"}
           </h2>
@@ -210,10 +227,35 @@ const Login = () => {
             </div>
           </div>
 
+          {/* CHECKBOX "RECORDAR USUARIO" (Solo visible en Login) */}
+          {!isRegistering && (
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setRememberMe(!rememberMe)}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition group"
+              >
+                {rememberMe ? (
+                  <CheckSquare className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <Square className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400" />
+                )}
+                Recordar por 30 días
+              </button>
+
+              <a
+                href="#"
+                className="text-xs text-zinc-500 hover:text-white transition"
+              >
+                ¿Olvidaste tu contraseña?
+              </a>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-4 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
+            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-6 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {loading

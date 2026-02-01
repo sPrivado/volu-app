@@ -1,17 +1,23 @@
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom"; // <--- Importamos Navigate
+import { useAuth } from "../context/AuthContext"; // <--- Importamos AuthContext
 import {
   ArrowRight,
   BarChart3,
   Wallet,
-  PieChart,
-  ShieldCheck,
-  Smartphone,
   Globe,
   ArrowUpRight,
   Plus,
+  Smartphone,
 } from "lucide-react";
 
 const Landing = () => {
+  const { user, loading } = useAuth(); // <--- Verificamos sesión
+
+  // SI YA HAY USUARIO, LO MANDAMOS AL DASHBOARD
+  if (!loading && user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#050505] text-white font-sans selection:bg-white/20 overflow-x-hidden">
       {/* --- FONDO DE LUJO (SPOTLIGHT) --- */}
@@ -22,10 +28,9 @@ const Landing = () => {
 
       {/* --- NAVBAR --- */}
       <nav className="w-full max-w-7xl mx-auto p-8 flex justify-between items-center relative z-20">
-        <div className="text-xl font-semibold tracking-tight flex items-center gap-2">
-          <div className="w-6 h-6 bg-white rounded-sm flex items-center justify-center">
-            <div className="w-3 h-3 bg-black rounded-full"></div>
-          </div>
+        <div className="text-xl font-semibold tracking-tight flex items-center gap-3">
+          {/* LOGO REAL */}
+          <img src="/logo.svg" alt="Volu" className="w-8 h-8" />
           Volu.
         </div>
         <div className="flex gap-6 items-center">
