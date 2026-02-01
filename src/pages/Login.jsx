@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "../services/supabase";
+import { supabase } from "../services/supabase"; // Asegúrate que esta ruta sea correcta
 import { useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   Lock,
   User,
   AlertCircle,
+  Check, // Importamos Check para el icono del checkbox
 } from "lucide-react";
 
 const Login = () => {
@@ -18,6 +19,9 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+
+  // --- NUEVO ESTADO PARA RECORDARME ---
+  const [rememberMe, setRememberMe] = useState(false);
 
   // Estados de interfaz
   const [loading, setLoading] = useState(false);
@@ -44,24 +48,28 @@ const Login = () => {
 
         if (error) throw error;
 
-        // Si el registro es exitoso y requiere confirmación
         if (data.user && !data.session) {
           setNeedsVerification(true);
         } else if (data.session) {
           navigate("/dashboard");
         }
       } else {
-        // --- PROCESO DE LOGIN ---
-        // Supabase maneja la persistencia automáticamente (LocalStorage)
+        // --- PROCESO DE LOGIN MODIFICADO ---
+
+        // 1. Configurar persistencia según el checkbox
+        // 'local' = Persiste aunque cierres el navegador (30+ días o infinito)
+        // 'session' = Se borra al cerrar la pestaña
+        await supabase.auth.setPersistence(rememberMe ? "local" : "session");
+
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
         if (error) throw error;
+
         navigate("/dashboard");
       }
     } catch (error) {
-      // Manejo de errores amigable
       let msg = error.message;
       if (msg.includes("Email not confirmed"))
         msg = "Tu correo no ha sido confirmado aún. Revísalo.";
@@ -76,7 +84,6 @@ const Login = () => {
   if (needsVerification) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 font-sans relative overflow-hidden">
-        {/* Fondo */}
         <div className="fixed inset-0 z-0 pointer-events-none">
           <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
           <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
@@ -112,7 +119,6 @@ const Login = () => {
   // --- PANTALLA NORMAL (LOGIN / REGISTRO) ---
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 relative overflow-hidden font-sans selection:bg-white/20">
-      {/* Fondo Ambiental */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
@@ -128,7 +134,6 @@ const Login = () => {
 
       <div className="w-full max-w-100 relative z-10 animate-fade-in-up">
         <div className="text-center mb-10">
-          {/* LOGO REAL */}
           <img
             src="/logo.svg"
             alt="Volu Logo"
@@ -213,14 +218,38 @@ const Login = () => {
             </div>
           </div>
 
-          <div className="flex justify-end">
-            <a
-              href="#"
-              className="text-xs text-zinc-500 hover:text-white transition"
-            >
-              ¿Olvidaste tu contraseña?
-            </a>
-          </div>
+          {/* --- AQUÍ ESTÁ EL CAMBIO VISUAL PRINCIPAL --- */}
+          {!isRegistering && (
+            <div className="flex items-center justify-between mt-2">
+              <label className="flex items-center gap-2 cursor-pointer group">
+                {/* Checkbox personalizado para que combine con el estilo dark */}
+                <div
+                  className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${rememberMe ? "bg-white border-white" : "bg-white/5 border-white/20 group-hover:border-white/40"}`}
+                >
+                  {rememberMe && (
+                    <Check className="w-3 h-3 text-black" strokeWidth={3} />
+                  )}
+                </div>
+                {/* Input oculto pero funcional */}
+                <input
+                  type="checkbox"
+                  className="hidden"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                <span className="text-xs text-zinc-500 group-hover:text-zinc-300 transition select-none">
+                  Recuérdame 30 días
+                </span>
+              </label>
+
+              <a
+                href="#"
+                className="text-xs text-zinc-500 hover:text-white transition"
+              >
+                ¿Olvidaste tu contraseña?
+              </a>
+            </div>
+          )}
 
           <button
             type="submit"
