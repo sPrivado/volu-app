@@ -5,18 +5,69 @@ import Navbar from "../components/Navbar";
 import {
   ArrowLeft,
   Camera,
-  Upload,
   Check,
   Loader2,
   X,
   Plus,
+  Sparkles,
+  DownloadCloud,
+  // Iconos para Categorías
+  Utensils,
+  Car,
+  Home,
+  Pill,
+  PartyPopper,
+  GraduationCap,
+  Plane,
+  Zap,
+  Laptop,
+  Shirt,
+  Dog,
+  Dumbbell,
+  Coffee,
+  ShoppingBag,
+  Smartphone,
   HelpCircle,
-  MoreHorizontal,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 
-// --- CONSTANTES ---
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+
+// --- MAPA DE ICONOS (Para convertir string <-> componente) ---
+const ICON_MAP = {
+  utensils: <Utensils className="w-5 h-5" />,
+  car: <Car className="w-5 h-5" />,
+  home: <Home className="w-5 h-5" />,
+  pill: <Pill className="w-5 h-5" />,
+  "party-popper": <PartyPopper className="w-5 h-5" />,
+  "graduation-cap": <GraduationCap className="w-5 h-5" />,
+  plane: <Plane className="w-5 h-5" />,
+  zap: <Zap className="w-5 h-5" />,
+  laptop: <Laptop className="w-5 h-5" />,
+  shirt: <Shirt className="w-5 h-5" />,
+  dog: <Dog className="w-5 h-5" />,
+  dumbbell: <Dumbbell className="w-5 h-5" />,
+  coffee: <Coffee className="w-5 h-5" />,
+  "shopping-bag": <ShoppingBag className="w-5 h-5" />,
+  smartphone: <Smartphone className="w-5 h-5" />,
+  "help-circle": <HelpCircle className="w-5 h-5" />,
+};
+
+// Sugerencias con Claves de Iconos
+const SUGGESTED_CATS = [
+  { name: "Comida", iconKey: "utensils" },
+  { name: "Transporte", iconKey: "car" },
+  { name: "Hogar", iconKey: "home" },
+  { name: "Salud", iconKey: "pill" },
+  { name: "Ocio", iconKey: "party-popper" },
+  { name: "Educación", iconKey: "graduation-cap" },
+  { name: "Viajes", iconKey: "plane" },
+  { name: "Servicios", iconKey: "zap" },
+  { name: "Tech", iconKey: "laptop" },
+  { name: "Ropa", iconKey: "shirt" },
+  { name: "Mascotas", iconKey: "dog" },
+  { name: "Fitness", iconKey: "dumbbell" },
+];
 
 const AddTransaction = () => {
   const navigate = useNavigate();
@@ -28,18 +79,18 @@ const AddTransaction = () => {
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [category, setCategory] = useState("");
-  const [type, setType] = useState("expense");
   const [isRecurring, setIsRecurring] = useState(false);
 
   // Estados de UI/Datos
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [loadingDefaults, setLoadingDefaults] = useState(false); // Estado para carga masiva
 
-  // --- ESTADOS PARA CREAR CATEGORÍA RÁPIDA ---
+  // Estados Modal
   const [showCatModal, setShowCatModal] = useState(false);
   const [newCatName, setNewCatName] = useState("");
-  const [newCatIcon, setNewCatIcon] = useState("🔹"); // Icono por defecto
+  const [newCatIcon, setNewCatIcon] = useState("help-circle"); // Default key
 
   useEffect(() => {
     fetchCategories();
@@ -48,9 +99,83 @@ const AddTransaction = () => {
   const fetchCategories = async () => {
     const { data } = await supabase.from("categories").select("*");
     if (data) setCategories(data);
+
+    // NOTIFICACIÓN INTELIGENTE: Si no hay categorías, avisar.
+    if (data && data.length === 0) {
+      notify.info("Tip: Carga las categorías por defecto para empezar rápido.");
+    }
   };
 
-  // --- FUNCIÓN: Crear Categoría "On the Fly" ---
+  // --- FUNCIÓN: Cargar Categorías por Defecto (Seed) ---
+  const handleLoadDefaults = async () => {
+    setLoadingDefaults(true);
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      // Seleccionamos las 6 más comunes para no saturar
+      const defaults = [
+        {
+          user_id: user.id,
+          name: "Comida",
+          icon: "utensils",
+          type: "expense",
+          color: "#10b981",
+        },
+        {
+          user_id: user.id,
+          name: "Transporte",
+          icon: "car",
+          type: "expense",
+          color: "#3b82f6",
+        },
+        {
+          user_id: user.id,
+          name: "Hogar",
+          icon: "home",
+          type: "expense",
+          color: "#f59e0b",
+        },
+        {
+          user_id: user.id,
+          name: "Servicios",
+          icon: "zap",
+          type: "expense",
+          color: "#eab308",
+        },
+        {
+          user_id: user.id,
+          name: "Salud",
+          icon: "pill",
+          type: "expense",
+          color: "#ef4444",
+        },
+        {
+          user_id: user.id,
+          name: "Ocio",
+          icon: "party-popper",
+          type: "expense",
+          color: "#8b5cf6",
+        },
+      ];
+
+      const { data, error } = await supabase
+        .from("categories")
+        .insert(defaults)
+        .select();
+      if (error) throw error;
+
+      setCategories([...categories, ...data]);
+      notify.success("¡Categorías básicas creadas!");
+    } catch (e) {
+      notify.error("Error cargando defaults");
+    } finally {
+      setLoadingDefaults(false);
+    }
+  };
+
+  // --- FUNCIÓN: Crear Categoría Manual ---
   const handleCreateCategory = async () => {
     if (!newCatName.trim()) return notify.error("Ponle nombre a la categoría");
 
@@ -63,9 +188,9 @@ const AddTransaction = () => {
       const newCat = {
         user_id: user.id,
         name: newCatName,
-        icon: newCatIcon,
-        type: "expense", // Por defecto gasto, o podrías agregar un toggle
-        color: "#10b981", // Verde por defecto
+        icon: newCatIcon, // Guardamos la KEY del icono (ej: 'car')
+        type: "expense",
+        color: "#10b981",
       };
 
       const { data, error } = await supabase
@@ -74,20 +199,29 @@ const AddTransaction = () => {
         .select();
       if (error) throw error;
 
-      // 1. Actualizar lista
       const created = data[0];
       setCategories([...categories, created]);
-      // 2. Seleccionar la nueva categoría automáticamente
       setCategory(created.id);
-      // 3. Cerrar modal y limpiar
+
       setShowCatModal(false);
       setNewCatName("");
+      setNewCatIcon("help-circle");
       notify.success(`Categoría "${created.name}" creada`);
     } catch (e) {
       notify.error("Error creando categoría");
     } finally {
       setLoading(false);
     }
+  };
+
+  const pickSuggestion = (sug) => {
+    setNewCatName(sug.name);
+    setNewCatIcon(sug.iconKey);
+  };
+
+  // Helper para renderizar icono seguro
+  const renderIcon = (iconKey) => {
+    return ICON_MAP[iconKey] || ICON_MAP["help-circle"];
   };
 
   // --- FUNCIÓN: Análisis con Gemini ---
@@ -169,11 +303,9 @@ const AddTransaction = () => {
         category_id: category,
       };
 
-      // 1. Guardar Transacción
       const { error } = await supabase.from("transactions").insert([payload]);
       if (error) throw error;
 
-      // 2. Si es recurrente, guardar regla
       if (isRecurring) {
         await supabase.from("recurring_transactions").insert([
           {
@@ -250,6 +382,7 @@ const AddTransaction = () => {
                 <Plus className="w-3 h-3" /> Crear
               </button>
             </div>
+
             <div className="grid grid-cols-3 gap-2">
               {categories.map((cat) => (
                 <button
@@ -258,16 +391,38 @@ const AddTransaction = () => {
                   onClick={() => setCategory(cat.id)}
                   className={`p-3 rounded-xl border flex flex-col items-center gap-2 transition ${category === cat.id ? "bg-white text-black border-white" : "bg-white/5 border-transparent text-zinc-400 hover:bg-white/10"}`}
                 >
-                  <span className="text-xl">{cat.icon}</span>
+                  {/* Renderizado de icono SVG seguro */}
+                  <span
+                    className={
+                      category === cat.id ? "text-black" : "text-zinc-400"
+                    }
+                  >
+                    {renderIcon(cat.icon)}
+                  </span>
                   <span className="text-[10px] font-medium truncate w-full text-center">
                     {cat.name}
                   </span>
                 </button>
               ))}
-              {/* Placeholder si está vacío */}
+
+              {/* ESTADO VACÍO: Botón de Carga Default */}
               {categories.length === 0 && (
-                <div className="col-span-3 text-center text-xs text-zinc-600 py-4">
-                  No hay categorías. ¡Crea una!
+                <div className="col-span-3 py-6 px-4 border border-dashed border-white/10 rounded-2xl bg-white/2 flex flex-col items-center justify-center text-center gap-3">
+                  <p className="text-xs text-zinc-500">
+                    ¿Sin ideas? Carga las básicas.
+                  </p>
+                  <button
+                    onClick={handleLoadDefaults}
+                    disabled={loadingDefaults}
+                    className="px-4 py-2 bg-white text-black rounded-full text-xs font-bold hover:scale-105 transition flex items-center gap-2"
+                  >
+                    {loadingDefaults ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <DownloadCloud className="w-3 h-3" />
+                    )}
+                    Cargar Predeterminadas
+                  </button>
                 </div>
               )}
             </div>
@@ -346,13 +501,14 @@ const AddTransaction = () => {
               >
                 {analyzing ? (
                   <>
-                    <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
-                    <span className="animate-pulse">Analizando Recibo...</span>
+                    {" "}
+                    <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />{" "}
+                    <span className="animate-pulse">Analizando...</span>{" "}
                   </>
                 ) : (
                   <>
-                    <Camera className="w-5 h-5" />
-                    Escanear con IA
+                    {" "}
+                    <Camera className="w-5 h-5" /> Escanear con IA{" "}
                   </>
                 )}
               </button>
@@ -361,10 +517,10 @@ const AddTransaction = () => {
         </div>
       </main>
 
-      {/* --- MODAL PARA CREAR CATEGORÍA --- */}
+      {/* --- MODAL PARA CREAR CATEGORÍA (SVG EDITION) --- */}
       {showCatModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#111] border border-white/10 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
+          <div className="bg-[#111] border border-white/10 rounded-3xl p-6 w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-bold text-white">Nueva Categoría</h3>
               <button
@@ -376,6 +532,7 @@ const AddTransaction = () => {
             </div>
 
             <div className="space-y-4">
+              {/* Input Nombre */}
               <div>
                 <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
                   Nombre
@@ -389,35 +546,50 @@ const AddTransaction = () => {
                   onChange={(e) => setNewCatName(e.target.value)}
                 />
               </div>
+
+              {/* SUGERENCIAS RÁPIDAS (SVGs) */}
               <div>
-                <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
-                  Icono (Emoji)
-                </label>
-                <div className="flex gap-2 mt-2 overflow-x-auto pb-2 scrollbar-hide">
-                  {[
-                    "🛒",
-                    "🚗",
-                    "🏠",
-                    "💊",
-                    "🍔",
-                    "🎉",
-                    "🎓",
-                    "✈️",
-                    "💡",
-                    "🎮",
-                    "🏋️",
-                    "🐶",
-                  ].map((emoji) => (
+                <div className="flex items-center gap-2 mb-2">
+                  <Sparkles className="w-3 h-3 text-emerald-500" />
+                  <label className="text-xs font-bold text-zinc-500 uppercase">
+                    Sugerencias
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SUGGESTED_CATS.map((sug) => (
                     <button
-                      key={emoji}
-                      onClick={() => setNewCatIcon(emoji)}
-                      className={`w-10 h-10 rounded-lg flex items-center justify-center text-xl border transition shrink-0 ${newCatIcon === emoji ? "bg-emerald-500/20 border-emerald-500" : "bg-white/5 border-transparent"}`}
+                      key={sug.name}
+                      onClick={() => pickSuggestion(sug)}
+                      className="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-xs text-zinc-300 transition flex items-center gap-2"
                     >
-                      {emoji}
+                      {/* Renderizamos el SVG pequeño */}
+                      <span className="opacity-70">
+                        {ICON_MAP[sug.iconKey]}
+                      </span>
+                      <span>{sug.name}</span>
                     </button>
                   ))}
                 </div>
               </div>
+
+              {/* Selector de Icono Manual (SVGs) */}
+              <div>
+                <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
+                  Icono Personalizado
+                </label>
+                <div className="flex gap-2 mt-2 overflow-x-auto pb-2 scrollbar-hide">
+                  {Object.keys(ICON_MAP).map((key) => (
+                    <button
+                      key={key}
+                      onClick={() => setNewCatIcon(key)}
+                      className={`w-10 h-10 rounded-lg flex items-center justify-center text-zinc-300 border transition shrink-0 ${newCatIcon === key ? "bg-emerald-500/20 border-emerald-500 text-emerald-400" : "bg-white/5 border-transparent"}`}
+                    >
+                      {ICON_MAP[key]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <button
                 onClick={handleCreateCategory}
                 disabled={loading}
