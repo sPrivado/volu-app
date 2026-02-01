@@ -62,13 +62,6 @@ function App() {
         }
       />
 
-      <Route
-        path="*"
-        element={
-          <h1 className="text-white text-center mt-10">404 - No encontrado</h1>
-        }
-      />
-
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
