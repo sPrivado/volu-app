@@ -1,10 +1,5 @@
 import { useState } from "react";
 import { supabase } from "../services/supabase";
-// Importamos los tipos de persistencia
-import {
-  browserLocalPersistence,
-  browserSessionPersistence,
-} from "@supabase/supabase-js";
 import { useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,8 +8,6 @@ import {
   Lock,
   User,
   AlertCircle,
-  CheckSquare, // Icono para el checkbox activado
-  Square, // Icono para el checkbox desactivado
 } from "lucide-react";
 
 const Login = () => {
@@ -25,9 +18,6 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-
-  // Estado para Recordar Usuario (Por defecto true)
-  const [rememberMe, setRememberMe] = useState(true);
 
   // Estados de interfaz
   const [loading, setLoading] = useState(false);
@@ -40,7 +30,7 @@ const Login = () => {
 
     try {
       if (isRegistering) {
-        // --- REGISTRO ---
+        // --- PROCESO DE REGISTRO ---
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -54,21 +44,15 @@ const Login = () => {
 
         if (error) throw error;
 
+        // Si el registro es exitoso y requiere confirmación
         if (data.user && !data.session) {
           setNeedsVerification(true);
         } else if (data.session) {
           navigate("/dashboard");
         }
       } else {
-        // --- LOGIN CON PERSISTENCIA DINÁMICA ---
-
-        // Configurar persistencia según el checkbox
-        const persistenceMode = rememberMe
-          ? browserLocalPersistence // 30 días (LocalStorage)
-          : browserSessionPersistence; // Solo esta sesión (SessionStorage)
-
-        await supabase.auth.setPersistence(persistenceMode);
-
+        // --- PROCESO DE LOGIN ---
+        // Supabase maneja la persistencia automáticamente (LocalStorage)
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -77,6 +61,7 @@ const Login = () => {
         navigate("/dashboard");
       }
     } catch (error) {
+      // Manejo de errores amigable
       let msg = error.message;
       if (msg.includes("Email not confirmed"))
         msg = "Tu correo no ha sido confirmado aún. Revísalo.";
@@ -91,6 +76,7 @@ const Login = () => {
   if (needsVerification) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 font-sans relative overflow-hidden">
+        {/* Fondo */}
         <div className="fixed inset-0 z-0 pointer-events-none">
           <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
           <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
@@ -227,35 +213,19 @@ const Login = () => {
             </div>
           </div>
 
-          {/* CHECKBOX "RECORDAR USUARIO" (Solo visible en Login) */}
-          {!isRegistering && (
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setRememberMe(!rememberMe)}
-                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition group"
-              >
-                {rememberMe ? (
-                  <CheckSquare className="w-4 h-4 text-emerald-500" />
-                ) : (
-                  <Square className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400" />
-                )}
-                Recordar por 30 días
-              </button>
-
-              <a
-                href="#"
-                className="text-xs text-zinc-500 hover:text-white transition"
-              >
-                ¿Olvidaste tu contraseña?
-              </a>
-            </div>
-          )}
+          <div className="flex justify-end">
+            <a
+              href="#"
+              className="text-xs text-zinc-500 hover:text-white transition"
+            >
+              ¿Olvidaste tu contraseña?
+            </a>
+          </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-6 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
+            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-4 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {loading
