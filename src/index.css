@@ -3,18 +3,34 @@
 /* --- CONFIGURACIÓN GLOBAL --- */
 :root {
   color-scheme: dark;
+  /* Previene el zoom automático en iOS al rotar el celular */
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   background-color: #050505;
   color: #fff;
+  /* IMPORTANTE: Evita que la página "rebote" al hacer scroll arriba del todo */
   overscroll-behavior-y: none;
+
+  /* Hace que el texto se vea más delgado y nítido (estilo Apple) */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* ELIMINA el parpadeo gris al tocar botones en el celular */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Personaliza el color de selección de texto (Tu verde Emerald) */
+::selection {
+  background-color: rgba(16, 185, 129, 0.3);
+  color: white;
 }
 
 /* --- UTILIDADES --- */
 
-/* Scrollbar invisible */
+/* Scrollbar invisible pero funcional (estética limpia) */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
@@ -23,7 +39,7 @@ body {
   scrollbar-width: none;
 }
 
-/* Animaciones */
+/* Animaciones Suaves */
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -36,10 +52,11 @@ body {
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp 0.8s ease-out forwards;
+  /* Curva de animación estilo iOS (más orgánica) */
+  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Área Segura Móvil */
+/* Área Segura Móvil (Para que no se tape con la barra de inicio del iPhone) */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 20px);
 }

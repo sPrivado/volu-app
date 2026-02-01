@@ -1,287 +1,420 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../services/supabase";
 import Navbar from "../components/Navbar";
-import { useNotification } from "../context/NotificationContext";
 import {
-  PieChart,
-  Save,
-  AlertTriangle,
-  Pencil,
   Plus,
+  Edit2,
+  Trash2,
+  AlertTriangle,
+  TrendingUp,
   Loader2,
-  Info,
+  Home,
+  Car,
+  Utensils,
+  ShoppingBag,
+  HeartPulse,
+  Zap,
+  Gamepad2,
+  GraduationCap,
+  Plane,
+  Wallet,
+  Layers,
+  Smartphone,
 } from "lucide-react";
+import { useNotification } from "../context/NotificationContext";
 
 const Budgets = () => {
   const notify = useNotification();
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(true); // Ahora sí lo usaremos
-  const [editingId, setEditingId] = useState(null);
-  const [tempLimit, setTempLimit] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [budgets, setBudgets] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [spending, setSpending] = useState({});
 
-  const currencySymbol = localStorage.getItem("volu_base_currency") || "$";
+  const [showModal, setShowModal] = useState(false);
+  const [selectedCat, setSelectedCat] = useState("");
+  const [amountLimit, setAmountLimit] = useState("");
+  const [isEditing, setIsEditing] = useState(null);
+
+  const currencySymbol = localStorage.getItem("volu_display_currency") || "COP";
+
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      // Nota: No necesitamos 'user' aquí si usamos RLS en Supabase,
-      // pero para filtrar presupuestos sí lo necesitamos en la query.
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
 
-      // 1. Categorías
-      const { data: categories } = await supabase
+      const { data: cats } = await supabase
         .from("categories")
         .select("*")
         .eq("type", "expense");
+      setCategories(cats || []);
 
-      // 2. Presupuestos
-      const { data: budgets } = await supabase.from("budgets").select("*");
+      const { data: buds } = await supabase
+        .from("budgets")
+        .select(`*, categories(name, color)`);
+      setBudgets(buds || []);
 
-      // 3. Gastos del mes
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-
-      const { data: transactions } = await supabase
+      const startMonth = new Date(
+        new Date().getFullYear(),
+        new Date().getMonth(),
+        1,
+      ).toISOString();
+      const { data: trans } = await supabase
         .from("transactions")
         .select("amount, category_id")
-        .gte("date", startOfMonth.toISOString());
+        .gte("date", startMonth);
 
-      // 4. Procesar
-      const combined = categories.map((cat) => {
-        const budget = budgets.find((b) => b.category_id === cat.id);
-        const spent = transactions
-          .filter((t) => t.category_id === cat.id)
-          .reduce((sum, t) => sum + t.amount, 0);
-
-        return {
-          category: cat,
-          budget_id: budget?.id || null,
-          limit: budget?.amount_limit || 0,
-          spent: spent,
-          percentage:
-            budget?.amount_limit > 0 ? (spent / budget.amount_limit) * 100 : 0,
-        };
+      const spendMap = {};
+      trans?.forEach((t) => {
+        spendMap[t.category_id] = (spendMap[t.category_id] || 0) + t.amount;
       });
-
-      setData(combined);
-    } catch (error) {
-      notify.error("Error: " + error.message);
+      setSpending(spendMap);
+    } catch (err) {
+      notify.error("Error cargando datos");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchData();
-  }, []); // eslint-disable-line
+  // --- MOTOR DE ÍCONOS (Reemplaza emojis por vectores) ---
+  const getCategoryIcon = (name) => {
+    const lower = (name || "").toLowerCase();
+    const iconProps = { className: "w-6 h-6 text-white" };
 
-  const handleSaveBudget = async (item) => {
-    const limit = parseFloat(tempLimit);
-    // Validación: Permitimos 0 para "borrar" el límite o un número positivo
-    if (isNaN(limit) || limit < 0) return notify.error("Monto inválido");
+    if (
+      lower.includes("comida") ||
+      lower.includes("restaurante") ||
+      lower.includes("aliment")
+    )
+      return <Utensils {...iconProps} />;
+    if (
+      lower.includes("transporte") ||
+      lower.includes("gasolina") ||
+      lower.includes("uber")
+    )
+      return <Car {...iconProps} />;
+    if (
+      lower.includes("hogar") ||
+      lower.includes("casa") ||
+      lower.includes("arriendo")
+    )
+      return <Home {...iconProps} />;
+    if (lower.includes("mercado") || lower.includes("compra"))
+      return <ShoppingBag {...iconProps} />;
+    if (
+      lower.includes("salud") ||
+      lower.includes("farmacia") ||
+      lower.includes("medico")
+    )
+      return <HeartPulse {...iconProps} />;
+    if (
+      lower.includes("servicio") ||
+      lower.includes("luz") ||
+      lower.includes("agua")
+    )
+      return <Zap {...iconProps} />;
+    if (
+      lower.includes("ocio") ||
+      lower.includes("cine") ||
+      lower.includes("juego")
+    )
+      return <Gamepad2 {...iconProps} />;
+    if (lower.includes("educa") || lower.includes("curso"))
+      return <GraduationCap {...iconProps} />;
+    if (lower.includes("viaje") || lower.includes("vuelo"))
+      return <Plane {...iconProps} />;
+    if (lower.includes("celular") || lower.includes("internet"))
+      return <Smartphone {...iconProps} />;
 
+    return <Layers {...iconProps} />; // Default
+  };
+
+  const handleSaveBudget = async () => {
+    if (!selectedCat || !amountLimit) return notify.error("Faltan datos");
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser();
+      const payload = {
+        user_id: user.id,
+        category_id: selectedCat,
+        amount_limit: parseFloat(amountLimit),
+      };
 
-      if (item.budget_id) {
-        // Actualizar
+      if (isEditing) {
         await supabase
           .from("budgets")
-          .update({ amount_limit: limit })
-          .eq("id", item.budget_id);
+          .update({ amount_limit: payload.amount_limit })
+          .eq("id", isEditing);
+        notify.success("Límite actualizado");
       } else {
-        // Crear
-        await supabase
-          .from("budgets")
-          .insert([
-            {
-              user_id: user.id,
-              category_id: item.category.id,
-              amount_limit: limit,
-            },
-          ]);
+        const exists = budgets.find((b) => b.category_id == selectedCat);
+        if (exists) return notify.error("Ya existe este presupuesto");
+        await supabase.from("budgets").insert([payload]);
+        notify.success("Presupuesto creado");
       }
-
-      notify.success(`Límite actualizado para ${item.category.name}`);
-      setEditingId(null);
+      setShowModal(false);
+      setAmountLimit("");
+      setIsEditing(null);
       fetchData();
-    } catch (error) {
-      notify.error(error.message);
+    } catch (e) {
+      notify.error("Error al guardar");
     }
   };
 
-  const startEditing = (item) => {
-    setEditingId(item.category.id);
-    setTempLimit(item.limit === 0 ? "" : item.limit); // Si es 0, campo vacío
+  const handleDelete = async (id) => {
+    if (!confirm("¿Borrar este límite?")) return;
+    await supabase.from("budgets").delete().eq("id", id);
+    setBudgets((prev) => prev.filter((b) => b.id !== id));
+    notify.success("Eliminado");
   };
 
-  const getProgressColor = (pct) => {
-    if (pct >= 100) return "bg-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.5)]";
-    if (pct >= 85) return "bg-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.3)]";
-    return "bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]";
+  const openEdit = (budget) => {
+    setSelectedCat(budget.category_id);
+    setAmountLimit(budget.amount_limit);
+    setIsEditing(budget.id);
+    setShowModal(true);
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-zinc-100 font-sans pb-20 relative selection:bg-white/20">
-      {/* Fondo */}
+    <div className="min-h-screen bg-[#050505] text-zinc-100 font-sans pb-24 relative selection:bg-emerald-500/30">
+      {/* Fondo Ambiental */}
       <div className="fixed inset-0 z-0 pointer-events-none">
-        <div className="absolute top-[-20%] left-[-10%] w-[60vw] h-[60vw] bg-white/[0.02] rounded-full blur-[120px]"></div>
+        <div className="absolute top-[-10%] right-[-10%] w-[50vw] h-[50vw] bg-emerald-500/[0.03] rounded-full blur-[120px]"></div>
+        <div className="absolute bottom-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-indigo-500/[0.03] rounded-full blur-[120px]"></div>
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
       </div>
 
       <Navbar />
 
-      <main className="max-w-5xl mx-auto px-6 pt-12 relative z-10">
-        {/* Header con Instrucciones */}
-        <div className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+      <main className="max-w-5xl mx-auto px-6 pt-24 relative z-10 animate-fade-in-up">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
           <div>
-            <h1 className="text-4xl font-medium text-white tracking-tight flex items-center gap-3">
-              <PieChart className="w-8 h-8 text-zinc-400" /> Presupuestos
+            <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-white mb-2">
+              Presupuestos
             </h1>
-            <p className="text-zinc-500 mt-2 text-lg">
-              Controla tus gastos mensuales por categoría.
+            <p className="text-zinc-500 text-sm md:text-base">
+              Define tus límites y mantén el control.
             </p>
           </div>
-
-          {/* Tooltip de Ayuda Visual */}
-          <div className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center gap-3 text-xs text-zinc-400 max-w-sm">
-            <Info className="w-8 h-8 text-emerald-500 shrink-0" />
-            <p>
-              Define un tope para cada categoría. Si te pasas, la barra se
-              pondrá roja para avisarte.
-            </p>
-          </div>
+          <button
+            onClick={() => {
+              setIsEditing(null);
+              setAmountLimit("");
+              setShowModal(true);
+            }}
+            className="px-6 py-3 bg-white text-black rounded-full font-bold text-sm hover:scale-105 transition flex items-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.15)] group"
+          >
+            <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform" />{" "}
+            Nuevo Límite
+          </button>
         </div>
 
-        {/* LOADING STATE (Solución Issue #1) */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-32 text-zinc-500">
-            <Loader2 className="w-12 h-12 animate-spin mb-4 text-white/20" />
-            <p className="text-sm font-medium tracking-widest uppercase">
-              Calculando gastos...
-            </p>
+          <div className="flex justify-center h-64 items-center">
+            <Loader2 className="animate-spin text-zinc-600 w-8 h-8" />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {data.map((item) => (
-              <div
-                key={item.category.id}
-                className={`p-6 rounded-[32px] backdrop-blur-md relative overflow-hidden transition-all border ${item.percentage >= 100 ? "bg-rose-500/5 border-rose-500/20" : "bg-[#0A0A0A]/60 border-white/10"}`}
-              >
-                <div className="flex justify-between items-start mb-6">
-                  <div>
-                    <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                      {item.category.name}
-                      {item.percentage >= 100 && (
-                        <AlertTriangle className="w-5 h-5 text-rose-500 animate-pulse" />
-                      )}
-                    </h3>
-                    <div className="text-sm text-zinc-500 mt-1 flex items-baseline gap-1">
-                      Gastado:
-                      <span
-                        className={`font-mono font-medium ${item.percentage >= 100 ? "text-rose-400" : "text-white"}`}
+            {budgets.map((b) => {
+              const spent = spending[b.category_id] || 0;
+              const limit = parseFloat(b.amount_limit);
+              const percentRaw = (spent / limit) * 100;
+              const percent = Math.min(percentRaw, 100);
+              const isOver = spent > limit;
+
+              // Colores Dinámicos
+              let barColor = "from-emerald-500 to-emerald-300";
+              let shadowColor = "shadow-emerald-500/20";
+              if (percentRaw > 80) {
+                barColor = "from-yellow-500 to-amber-300";
+                shadowColor = "shadow-yellow-500/20";
+              }
+              if (isOver) {
+                barColor = "from-rose-600 to-rose-400";
+                shadowColor = "shadow-rose-500/30";
+              }
+
+              return (
+                <div
+                  key={b.id}
+                  className={`p-6 rounded-[32px] bg-gradient-to-b from-[#111] to-[#0A0A0A] border transition-all duration-300 group relative overflow-hidden ${isOver ? "border-rose-500/30 shadow-[0_0_30px_rgba(244,63,94,0.1)]" : "border-white/5 hover:border-white/10"}`}
+                >
+                  {/* Header Tarjeta */}
+                  <div className="flex justify-between items-start mb-6 relative z-10">
+                    <div className="flex items-center gap-4">
+                      <div
+                        className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/5 bg-white/5`}
                       >
-                        {currencySymbol}
-                        {item.spent.toLocaleString()}
-                      </span>
+                        {/* ÍCONO DINÁMICO */}
+                        {getCategoryIcon(b.categories?.name)}
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-lg text-white leading-tight">
+                          {b.categories?.name}
+                        </h3>
+                        <div className="text-xs text-zinc-500 font-mono mt-1">
+                          Meta: {currencySymbol}
+                          {limit.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Acciones (Hover) */}
+                    <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-black/50 backdrop-blur rounded-xl border border-white/10 p-1">
+                      <button
+                        onClick={() => openEdit(b)}
+                        className="p-2 hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white transition"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(b.id)}
+                        className="p-2 hover:bg-rose-500/20 rounded-lg text-rose-500 transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
 
-                  {/* --- ZONA DE EDICIÓN INTUITIVA (Solución Issue #2) --- */}
-                  <div className="flex flex-col items-end">
-                    {editingId === item.category.id ? (
-                      <div className="flex items-center gap-2 animate-fade-in-up">
-                        <input
-                          type="number"
-                          autoFocus
-                          placeholder="0"
-                          className="w-28 bg-black border border-emerald-500/50 rounded-xl px-3 py-2 text-right text-white outline-none focus:bg-emerald-500/10 transition-all font-mono"
-                          value={tempLimit}
-                          onChange={(e) => setTempLimit(e.target.value)}
-                          onKeyDown={(e) =>
-                            e.key === "Enter" && handleSaveBudget(item)
-                          }
-                        />
-                        <button
-                          onClick={() => handleSaveBudget(item)}
-                          className="p-2.5 bg-emerald-500 text-black rounded-xl hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition-transform hover:scale-105"
-                        >
-                          <Save className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        {item.limit > 0 ? (
-                          // CASO A: Ya tiene límite (Mostrar Lápiz)
-                          <button
-                            onClick={() => startEditing(item)}
-                            className="group flex flex-col items-end"
-                            title="Editar límite"
-                          >
-                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-bold mb-1">
-                              Meta
-                            </span>
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all">
-                              <span className="text-xl font-mono text-white">
-                                {currencySymbol}
-                                {item.limit.toLocaleString()}
-                              </span>
-                              <Pencil className="w-3 h-3 text-zinc-600 group-hover:text-emerald-400 transition-colors" />
-                            </div>
-                          </button>
-                        ) : (
-                          // CASO B: No tiene límite (Botón Llamativo)
-                          <button
-                            onClick={() => startEditing(item)}
-                            className="flex items-center gap-2 bg-white/5 border border-white/10 text-zinc-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-xl text-sm font-medium transition-all group"
-                          >
-                            <Plus className="w-4 h-4 group-hover:text-emerald-400 transition-colors" />
-                            Definir Límite
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Barra de Progreso */}
-                <div className="relative">
-                  <div className="h-4 w-full bg-black/50 rounded-full overflow-hidden border border-white/5">
+                  {/* Barra de Progreso */}
+                  <div className="relative h-3 bg-zinc-900 rounded-full overflow-hidden mb-4 border border-white/5">
                     <div
-                      className={`h-full rounded-full transition-all duration-1000 ease-out ${getProgressColor(item.percentage)}`}
-                      style={{ width: `${Math.min(item.percentage, 100)}%` }}
+                      className={`absolute top-0 left-0 h-full rounded-full bg-gradient-to-r ${barColor} shadow-lg ${shadowColor} transition-all duration-1000 ease-out`}
+                      style={{ width: `${percent}%` }}
                     ></div>
                   </div>
 
-                  {/* Marcador del 100% */}
-                  <div className="absolute top-0 bottom-0 right-0 w-[1px] bg-white/10 z-0"></div>
-                </div>
-
-                <div className="flex justify-between mt-3 text-xs font-medium">
-                  <span
-                    className={
-                      item.percentage >= 100
-                        ? "text-rose-500 font-bold"
-                        : "text-emerald-500"
-                    }
-                  >
-                    {item.percentage.toFixed(0)}% Consumido
-                  </span>
-
-                  {item.limit > 0 && (
-                    <span className="text-zinc-600">
-                      Disponible:{" "}
-                      <span className="text-zinc-400">
+                  {/* Info Pie */}
+                  <div className="flex justify-between items-end relative z-10">
+                    <div>
+                      <span
+                        className={`text-2xl font-mono font-medium tracking-tighter ${isOver ? "text-rose-500" : "text-white"}`}
+                      >
                         {currencySymbol}
-                        {Math.max(item.limit - item.spent, 0).toLocaleString()}
+                        {spent.toLocaleString()}
                       </span>
-                    </span>
+                      <span className="text-[10px] text-zinc-500 uppercase font-bold ml-2">
+                        Gastado
+                      </span>
+                    </div>
+                    <div
+                      className={`px-2 py-1 rounded-lg text-xs font-bold ${isOver ? "bg-rose-500/10 text-rose-400" : "bg-white/5 text-zinc-400"}`}
+                    >
+                      {Math.round(percentRaw)}%
+                    </div>
+                  </div>
+
+                  {/* Alerta de Exceso */}
+                  {isOver && (
+                    <div className="mt-4 flex items-center gap-2 text-rose-400 text-xs bg-rose-950/30 border border-rose-500/20 p-3 rounded-xl animate-pulse">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>
+                        Has excedido el límite por{" "}
+                        <b>
+                          {currencySymbol}
+                          {(spent - limit).toLocaleString()}
+                        </b>
+                      </span>
+                    </div>
                   )}
                 </div>
+              );
+            })}
+
+            {/* Estado Vacío */}
+            {budgets.length === 0 && (
+              <div
+                className="col-span-1 md:col-span-2 py-24 text-center border border-dashed border-zinc-800 rounded-[32px] text-zinc-600 bg-[#0A0A0A]/50 hover:bg-[#0A0A0A] transition cursor-pointer"
+                onClick={() => setShowModal(true)}
+              >
+                <div className="w-16 h-16 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-800">
+                  <TrendingUp className="w-6 h-6 opacity-50" />
+                </div>
+                <p className="text-lg font-medium text-zinc-400">
+                  Sin presupuestos activos
+                </p>
+                <p className="text-sm mt-2">
+                  Define topes de gasto para empezar a ahorrar.
+                </p>
               </div>
-            ))}
+            )}
+          </div>
+        )}
+
+        {/* MODAL NEGRO */}
+        {showModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xl animate-fade-in-up">
+            <div className="bg-[#0f0f0f] border border-white/10 p-8 rounded-[40px] w-full max-w-md shadow-2xl relative">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent"></div>
+
+              <h2 className="text-2xl font-bold mb-8 text-center">
+                {isEditing ? "Ajustar Límite" : "Nuevo Presupuesto"}
+              </h2>
+
+              <div className="space-y-6">
+                <div className="group">
+                  <label className="text-[10px] uppercase text-zinc-500 font-bold mb-2 block tracking-widest ml-2">
+                    Categoría
+                  </label>
+                  <div className="relative">
+                    <select
+                      className="w-full bg-[#050505] border border-white/10 p-4 rounded-2xl outline-none focus:border-emerald-500/50 appearance-none text-white transition hover:bg-white/5"
+                      value={selectedCat}
+                      onChange={(e) => setSelectedCat(e.target.value)}
+                      disabled={!!isEditing}
+                    >
+                      <option value="">Seleccionar...</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500">
+                      ▼
+                    </div>
+                  </div>
+                </div>
+
+                <div className="group">
+                  <label className="text-[10px] uppercase text-zinc-500 font-bold mb-2 block tracking-widest ml-2">
+                    Límite Mensual
+                  </label>
+                  <div className="relative">
+                    <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 w-5 h-5" />
+                    <input
+                      type="number"
+                      className="w-full bg-[#050505] border border-white/10 p-4 pl-12 rounded-2xl outline-none focus:border-emerald-500/50 font-mono text-xl text-white placeholder-zinc-700 transition focus:bg-emerald-500/5"
+                      value={amountLimit}
+                      onChange={(e) => setAmountLimit(e.target.value)}
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-10">
+                <button
+                  onClick={() => setShowModal(false)}
+                  className="flex-1 py-4 rounded-2xl hover:bg-white/5 transition text-zinc-400 font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleSaveBudget}
+                  className="flex-1 py-4 bg-white text-black rounded-2xl font-bold hover:bg-zinc-200 transition shadow-[0_0_20px_rgba(255,255,255,0.1)]"
+                >
+                  Guardar
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </main>

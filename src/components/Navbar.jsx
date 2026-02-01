@@ -17,13 +17,9 @@ import {
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 
-// --- CORRECCIÓN LINTER: Asignación Explícita ---
 const NavItem = ({ to, icon, label, mobileOnly = false }) => {
   const location = useLocation();
   const isActive = location.pathname === to;
-
-  // Asignamos la prop 'icon' (minúscula) a una variable 'Icon' (Mayúscula)
-  // Esto satisface a React (que pide mayúsculas para componentes) y a ESLint.
   const Icon = icon;
 
   return (
@@ -73,11 +69,10 @@ const Navbar = ({ onOpenSettings }) => {
           <div className="flex items-center gap-10">
             <Link
               to="/dashboard"
-              className="font-medium text-xl flex items-center gap-2 text-white"
+              className="font-medium text-xl flex items-center gap-3 text-white"
             >
-              <div className="w-6 h-6 bg-white rounded-md flex items-center justify-center">
-                <div className="w-2.5 h-2.5 bg-black rounded-full"></div>
-              </div>
+              {/* LOGO REAL (SVG) */}
+              <img src="/logo.svg" alt="Volu Logo" className="w-8 h-8" />
               Volu.
             </Link>
 
@@ -166,7 +161,7 @@ const Navbar = ({ onOpenSettings }) => {
         </div>
       </header>
 
-      {/* Menú Móvil */}
+      {/* Menú Móvil (Bottom Bar) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0A0A0A]/90 backdrop-blur-xl border-t border-white/10 px-6 py-4 z-50 flex justify-between items-center pb-safe">
         <NavItem to="/dashboard" icon={Home} label="Inicio" />
         <NavItem to="/budgets" icon={PieChart} label="Límites" />
@@ -182,12 +177,11 @@ const Navbar = ({ onOpenSettings }) => {
         <NavItem to="/categories" icon={LayoutGrid} label="Cats" />
       </nav>
 
-      {/* Header Móvil */}
+      {/* Header Móvil (Top Bar) */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-[#050505]/80 backdrop-blur-md z-40 px-6 flex justify-between items-center border-b border-white/5">
-        <div className="font-bold text-lg text-white flex items-center gap-2">
-          <div className="w-5 h-5 bg-white rounded flex items-center justify-center">
-            <div className="w-2 h-2 bg-black rounded-full"></div>
-          </div>{" "}
+        <div className="font-bold text-lg text-white flex items-center gap-3">
+          {/* LOGO REAL (SVG) */}
+          <img src="/logo.svg" alt="Volu" className="w-6 h-6" />
           Volu.
         </div>
         <div className="flex gap-4 text-zinc-400">
