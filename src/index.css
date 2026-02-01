@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* --- CONFIGURACIÓN GLOBAL --- */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: #050505;
+  color: #fff;
+  overscroll-behavior-y: none;
+}
+
+/* --- UTILIDADES --- */
+
+/* Scrollbar invisible */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Animaciones */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.8s ease-out forwards;
+}
+
+/* Área Segura Móvil */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 20px);
+}
