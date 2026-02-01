@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Categories from "./pages/Categories";
 import AddTransaction from "./pages/AddTransaction";
+import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
@@ -67,6 +68,8 @@ function App() {
           <h1 className="text-white text-center mt-10">404 - No encontrado</h1>
         }
       />
+
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
