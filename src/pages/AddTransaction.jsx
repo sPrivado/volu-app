@@ -224,7 +224,7 @@ const AddTransaction = () => {
     return ICON_MAP[iconKey] || ICON_MAP["help-circle"];
   };
 
-  // --- FUNCIÓN: Análisis con Gemini ---
+  // --- FUNCIÓN: Análisis con Gemini (MEJORADA Y ROBUSTA) ---
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -256,31 +256,54 @@ const AddTransaction = () => {
           },
         );
 
+        // 1. Verificar si la API respondió bien (Manejo de 429)
+        if (!response.ok) {
+          if (response.status === 429) {
+            throw new Error("La IA está saturada (429). Intenta en 1 minuto.");
+          }
+          throw new Error(`Error del servidor: ${response.status}`);
+        }
+
         const data = await response.json();
+
+        // 2. Verificar si la IA realmente mandó texto
+        if (!data.candidates || !data.candidates.length > 0) {
+          throw new Error("La IA no pudo entender la imagen.");
+        }
+
         const textResponse = data.candidates[0].content.parts[0].text;
         const jsonString = textResponse.replace(/```json|```/g, "").trim();
-        const result = JSON.parse(jsonString);
 
-        if (result.total) setAmount(result.total);
-        if (result.descripcion) setDescription(result.descripcion);
-        if (result.fecha) setDate(result.fecha);
+        try {
+          const result = JSON.parse(jsonString);
 
-        // Intentar emparejar categoría
-        if (result.categoria_sugerida) {
-          const match = categories.find((c) =>
-            c.name
-              .toLowerCase()
-              .includes(result.categoria_sugerida.toLowerCase()),
-          );
-          if (match) setCategory(match.id);
+          if (result.total) setAmount(result.total);
+          if (result.descripcion) setDescription(result.descripcion);
+          if (result.fecha) setDate(result.fecha);
+
+          // Intentar emparejar categoría
+          if (result.categoria_sugerida) {
+            const match = categories.find((c) =>
+              c.name
+                .toLowerCase()
+                .includes(result.categoria_sugerida.toLowerCase()),
+            );
+            if (match) setCategory(match.id);
+          }
+          notify.success("¡Datos extraídos!");
+        } catch (jsonError) {
+          throw new Error("La IA respondió algo que no es JSON válido.");
         }
-        notify.success("¡Datos extraídos!");
       };
     } catch (error) {
       console.error(error);
-      notify.error("No pude leer la imagen. Intenta otra vez.");
+      notify.error(
+        error.message || "No pude leer la imagen. Intenta otra vez.",
+      );
     } finally {
       setAnalyzing(false);
+      // 3. Reset del input para permitir subir la misma imagen si falló
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
