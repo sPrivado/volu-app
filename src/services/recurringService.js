@@ -6,7 +6,6 @@ export const checkAndProcessRecurring = async () => {
   const currentMonth = today.getMonth();
   const currentYear = today.getFullYear();
 
-  // 1. Obtener reglas recurrentes del usuario
   const { data: rules, error } = await supabase
     .from("recurring_transactions")
     .select("*");
@@ -16,44 +15,42 @@ export const checkAndProcessRecurring = async () => {
   let processedCount = 0;
 
   for (const rule of rules) {
-    // Analizar la última vez que se procesó
+    const dayOfMonth =
+      rule.day_of_month ||
+      (rule.next_due_date
+        ? new Date(rule.next_due_date + "T00:00:00").getDate()
+        : null);
+
+    if (!dayOfMonth) continue;
+
     const lastDate = rule.last_processed_date
       ? new Date(rule.last_processed_date + "T00:00:00")
       : null;
 
-    // Si nunca se procesó, o si el mes de la última vez es menor al actual
-    // Y si hoy es igual o después del día de pago programado
     let shouldRun = false;
 
     if (!lastDate) {
-      // Es nuevo y hoy ya pasó el día de cobro
-      if (currentDay >= rule.day_of_month) shouldRun = true;
+      if (currentDay >= dayOfMonth) shouldRun = true;
     } else {
-      // Ya se cobró antes. Verificamos si ya estamos en un mes nuevo
-      // y si ya pasó el día de cobro de este mes.
       const lastMonth = lastDate.getMonth();
       const lastYear = lastDate.getFullYear();
 
-      // Si estamos en un mes futuro (o año futuro)
       if (
         currentYear > lastYear ||
         (currentYear === lastYear && currentMonth > lastMonth)
       ) {
-        if (currentDay >= rule.day_of_month) {
+        if (currentDay >= dayOfMonth) {
           shouldRun = true;
         }
       }
     }
 
     if (shouldRun) {
-      // A. Crear la transacción real
-      // Construimos la fecha de este mes (ej: 2026-02-15)
       const transactionDate = new Date(
         currentYear,
         currentMonth,
-        rule.day_of_month,
+        Math.min(dayOfMonth, 28),
       );
-      // Ajuste para formato YYYY-MM-DD
       const dateString = transactionDate.toISOString().split("T")[0];
 
       const { error: insertError } = await supabase
@@ -62,17 +59,19 @@ export const checkAndProcessRecurring = async () => {
           {
             user_id: rule.user_id,
             amount: rule.amount,
-            description: rule.description + " (Automático)",
+            description: `${rule.description} (Automático)`,
             category_id: rule.category_id,
             date: dateString,
           },
         ]);
 
       if (!insertError) {
-        // B. Actualizar la fecha de último proceso para que no se repita hoy
         await supabase
           .from("recurring_transactions")
-          .update({ last_processed_date: dateString })
+          .update({
+            last_processed_date: dateString,
+            day_of_month: dayOfMonth,
+          })
           .eq("id", rule.id);
 
         processedCount++;

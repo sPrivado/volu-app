@@ -1,6 +1,11 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../services/supabase";
-import Navbar from "../components/Navbar";
+import ConfirmModal from "../components/ConfirmModal";
+import PageShell from "../components/ui/PageShell";
+import Button from "../components/ui/Button";
+import { CategoryIcon } from "../lib/categoryIcons";
+import { getCurrencySymbol } from "../lib/currency";
+import { useNotification } from "../context/NotificationContext";
 import {
   Plus,
   Edit2,
@@ -8,20 +13,9 @@ import {
   AlertTriangle,
   TrendingUp,
   Loader2,
-  Home,
-  Car,
-  Utensils,
-  ShoppingBag,
-  HeartPulse,
-  Zap,
-  Gamepad2,
-  GraduationCap,
-  Plane,
   Wallet,
-  Layers,
-  Smartphone,
+  X,
 } from "lucide-react";
-import { useNotification } from "../context/NotificationContext";
 
 const Budgets = () => {
   const notify = useNotification();
@@ -34,8 +28,9 @@ const Budgets = () => {
   const [selectedCat, setSelectedCat] = useState("");
   const [amountLimit, setAmountLimit] = useState("");
   const [isEditing, setIsEditing] = useState(null);
+  const [confirmState, setConfirmState] = useState({ show: false, id: null });
 
-  const currencySymbol = localStorage.getItem("volu_display_currency") || "COP";
+  const currencySymbol = getCurrencySymbol();
 
   useEffect(() => {
     fetchData();
@@ -57,7 +52,7 @@ const Budgets = () => {
 
       const { data: buds } = await supabase
         .from("budgets")
-        .select(`*, categories(name, color)`);
+        .select(`*, categories(name, color, icon)`);
       setBudgets(buds || []);
 
       const startMonth = new Date(
@@ -75,64 +70,11 @@ const Budgets = () => {
         spendMap[t.category_id] = (spendMap[t.category_id] || 0) + t.amount;
       });
       setSpending(spendMap);
-    } catch (err) {
+    } catch {
       notify.error("Error cargando datos");
     } finally {
       setLoading(false);
     }
-  };
-
-  // --- MOTOR DE ÍCONOS (Reemplaza emojis por vectores) ---
-  const getCategoryIcon = (name) => {
-    const lower = (name || "").toLowerCase();
-    const iconProps = { className: "w-6 h-6 text-white" };
-
-    if (
-      lower.includes("comida") ||
-      lower.includes("restaurante") ||
-      lower.includes("aliment")
-    )
-      return <Utensils {...iconProps} />;
-    if (
-      lower.includes("transporte") ||
-      lower.includes("gasolina") ||
-      lower.includes("uber")
-    )
-      return <Car {...iconProps} />;
-    if (
-      lower.includes("hogar") ||
-      lower.includes("casa") ||
-      lower.includes("arriendo")
-    )
-      return <Home {...iconProps} />;
-    if (lower.includes("mercado") || lower.includes("compra"))
-      return <ShoppingBag {...iconProps} />;
-    if (
-      lower.includes("salud") ||
-      lower.includes("farmacia") ||
-      lower.includes("medico")
-    )
-      return <HeartPulse {...iconProps} />;
-    if (
-      lower.includes("servicio") ||
-      lower.includes("luz") ||
-      lower.includes("agua")
-    )
-      return <Zap {...iconProps} />;
-    if (
-      lower.includes("ocio") ||
-      lower.includes("cine") ||
-      lower.includes("juego")
-    )
-      return <Gamepad2 {...iconProps} />;
-    if (lower.includes("educa") || lower.includes("curso"))
-      return <GraduationCap {...iconProps} />;
-    if (lower.includes("viaje") || lower.includes("vuelo"))
-      return <Plane {...iconProps} />;
-    if (lower.includes("celular") || lower.includes("internet"))
-      return <Smartphone {...iconProps} />;
-
-    return <Layers {...iconProps} />; // Default
   };
 
   const handleSaveBudget = async () => {
@@ -163,16 +105,24 @@ const Budgets = () => {
       setAmountLimit("");
       setIsEditing(null);
       fetchData();
-    } catch (e) {
+    } catch {
       notify.error("Error al guardar");
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("¿Borrar este límite?")) return;
-    await supabase.from("budgets").delete().eq("id", id);
-    setBudgets((prev) => prev.filter((b) => b.id !== id));
-    notify.success("Eliminado");
+  const requestDelete = (id) => setConfirmState({ show: true, id });
+
+  const executeDelete = async () => {
+    const id = confirmState.id;
+    try {
+      await supabase.from("budgets").delete().eq("id", id);
+      setBudgets((prev) => prev.filter((b) => b.id !== id));
+      notify.success("Eliminado");
+    } catch {
+      notify.error("Error al eliminar");
+    } finally {
+      setConfirmState({ show: false, id: null });
+    }
   };
 
   const openEdit = (budget) => {
@@ -182,243 +132,234 @@ const Budgets = () => {
     setShowModal(true);
   };
 
+  const openNew = () => {
+    setIsEditing(null);
+    setSelectedCat("");
+    setAmountLimit("");
+    setShowModal(true);
+  };
+
   return (
-    <div className="min-h-screen bg-[#050505] text-zinc-100 font-sans pb-24 relative selection:bg-emerald-500/30">
-      {/* Fondo Ambiental */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <div className="absolute top-[-10%] right-[-10%] w-[50vw] h-[50vw] bg-emerald-500/[0.03] rounded-full blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-indigo-500/[0.03] rounded-full blur-[120px]"></div>
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
+    <PageShell>
+      <ConfirmModal
+        isOpen={confirmState.show}
+        onClose={() => setConfirmState({ show: false, id: null })}
+        onConfirm={executeDelete}
+        title="¿Borrar este límite?"
+        message="Se eliminará el presupuesto de esta categoría."
+      />
+
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
+        <div>
+          <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-volu-ink mb-2">
+            Presupuestos
+          </h1>
+          <p className="text-volu-muted text-sm md:text-base">
+            Define tus límites y mantén el control.
+          </p>
+        </div>
+        <Button size="lg" onClick={openNew}>
+          <Plus className="w-4 h-4" /> Nuevo Límite
+        </Button>
       </div>
 
-      <Navbar />
-
-      <main className="max-w-5xl mx-auto px-6 pt-24 relative z-10 animate-fade-in-up">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
-          <div>
-            <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-white mb-2">
-              Presupuestos
-            </h1>
-            <p className="text-zinc-500 text-sm md:text-base">
-              Define tus límites y mantén el control.
-            </p>
-          </div>
-          <button
-            onClick={() => {
-              setIsEditing(null);
-              setAmountLimit("");
-              setShowModal(true);
-            }}
-            className="px-6 py-3 bg-white text-black rounded-full font-bold text-sm hover:scale-105 transition flex items-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.15)] group"
-          >
-            <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform" />{" "}
-            Nuevo Límite
-          </button>
+      {loading ? (
+        <div className="flex justify-center h-64 items-center text-volu-muted">
+          <Loader2 className="animate-spin text-volu-emerald w-8 h-8" />
         </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {budgets.map((b) => {
+            const spent = spending[b.category_id] || 0;
+            const limit = parseFloat(b.amount_limit);
+            const percentRaw = (spent / limit) * 100;
+            const percent = Math.min(percentRaw, 100);
+            const isOver = spent > limit;
 
-        {loading ? (
-          <div className="flex justify-center h-64 items-center">
-            <Loader2 className="animate-spin text-zinc-600 w-8 h-8" />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {budgets.map((b) => {
-              const spent = spending[b.category_id] || 0;
-              const limit = parseFloat(b.amount_limit);
-              const percentRaw = (spent / limit) * 100;
-              const percent = Math.min(percentRaw, 100);
-              const isOver = spent > limit;
+            let barColor = "bg-volu-emerald";
+            if (percentRaw > 80) barColor = "bg-amber-500";
+            if (isOver) barColor = "bg-volu-rose";
 
-              // Colores Dinámicos
-              let barColor = "from-emerald-500 to-emerald-300";
-              let shadowColor = "shadow-emerald-500/20";
-              if (percentRaw > 80) {
-                barColor = "from-yellow-500 to-amber-300";
-                shadowColor = "shadow-yellow-500/20";
-              }
-              if (isOver) {
-                barColor = "from-rose-600 to-rose-400";
-                shadowColor = "shadow-rose-500/30";
-              }
-
-              return (
-                <div
-                  key={b.id}
-                  className={`p-6 rounded-[32px] bg-gradient-to-b from-[#111] to-[#0A0A0A] border transition-all duration-300 group relative overflow-hidden ${isOver ? "border-rose-500/30 shadow-[0_0_30px_rgba(244,63,94,0.1)]" : "border-white/5 hover:border-white/10"}`}
-                >
-                  {/* Header Tarjeta */}
-                  <div className="flex justify-between items-start mb-6 relative z-10">
-                    <div className="flex items-center gap-4">
-                      <div
-                        className={`w-12 h-12 rounded-2xl flex items-center justify-center border border-white/5 bg-white/5`}
-                      >
-                        {/* ÍCONO DINÁMICO */}
-                        {getCategoryIcon(b.categories?.name)}
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-lg text-white leading-tight">
-                          {b.categories?.name}
-                        </h3>
-                        <div className="text-xs text-zinc-500 font-mono mt-1">
-                          Meta: {currencySymbol}
-                          {limit.toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Acciones (Hover) */}
-                    <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-black/50 backdrop-blur rounded-xl border border-white/10 p-1">
-                      <button
-                        onClick={() => openEdit(b)}
-                        className="p-2 hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white transition"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(b.id)}
-                        className="p-2 hover:bg-rose-500/20 rounded-lg text-rose-500 transition"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Barra de Progreso */}
-                  <div className="relative h-3 bg-zinc-900 rounded-full overflow-hidden mb-4 border border-white/5">
-                    <div
-                      className={`absolute top-0 left-0 h-full rounded-full bg-gradient-to-r ${barColor} shadow-lg ${shadowColor} transition-all duration-1000 ease-out`}
-                      style={{ width: `${percent}%` }}
-                    ></div>
-                  </div>
-
-                  {/* Info Pie */}
-                  <div className="flex justify-between items-end relative z-10">
-                    <div>
-                      <span
-                        className={`text-2xl font-mono font-medium tracking-tighter ${isOver ? "text-rose-500" : "text-white"}`}
-                      >
-                        {currencySymbol}
-                        {spent.toLocaleString()}
-                      </span>
-                      <span className="text-[10px] text-zinc-500 uppercase font-bold ml-2">
-                        Gastado
-                      </span>
-                    </div>
-                    <div
-                      className={`px-2 py-1 rounded-lg text-xs font-bold ${isOver ? "bg-rose-500/10 text-rose-400" : "bg-white/5 text-zinc-400"}`}
-                    >
-                      {Math.round(percentRaw)}%
-                    </div>
-                  </div>
-
-                  {/* Alerta de Exceso */}
-                  {isOver && (
-                    <div className="mt-4 flex items-center gap-2 text-rose-400 text-xs bg-rose-950/30 border border-rose-500/20 p-3 rounded-xl animate-pulse">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      <span>
-                        Has excedido el límite por{" "}
-                        <b>
-                          {currencySymbol}
-                          {(spent - limit).toLocaleString()}
-                        </b>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Estado Vacío */}
-            {budgets.length === 0 && (
+            return (
               <div
-                className="col-span-1 md:col-span-2 py-24 text-center border border-dashed border-zinc-800 rounded-[32px] text-zinc-600 bg-[#0A0A0A]/50 hover:bg-[#0A0A0A] transition cursor-pointer"
-                onClick={() => setShowModal(true)}
+                key={b.id}
+                className={`p-6 rounded-[32px] bg-volu-surface border transition-all duration-300 group relative overflow-hidden shadow-[var(--volu-shadow)] ${
+                  isOver
+                    ? "border-rose-200 bg-rose-50/30"
+                    : "border-volu-border hover:border-volu-emerald/30"
+                }`}
               >
-                <div className="w-16 h-16 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-800">
-                  <TrendingUp className="w-6 h-6 opacity-50" />
-                </div>
-                <p className="text-lg font-medium text-zinc-400">
-                  Sin presupuestos activos
-                </p>
-                <p className="text-sm mt-2">
-                  Define topes de gasto para empezar a ahorrar.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* MODAL NEGRO */}
-        {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xl animate-fade-in-up">
-            <div className="bg-[#0f0f0f] border border-white/10 p-8 rounded-[40px] w-full max-w-md shadow-2xl relative">
-              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent"></div>
-
-              <h2 className="text-2xl font-bold mb-8 text-center">
-                {isEditing ? "Ajustar Límite" : "Nuevo Presupuesto"}
-              </h2>
-
-              <div className="space-y-6">
-                <div className="group">
-                  <label className="text-[10px] uppercase text-zinc-500 font-bold mb-2 block tracking-widest ml-2">
-                    Categoría
-                  </label>
-                  <div className="relative">
-                    <select
-                      className="w-full bg-[#050505] border border-white/10 p-4 rounded-2xl outline-none focus:border-emerald-500/50 appearance-none text-white transition hover:bg-white/5"
-                      value={selectedCat}
-                      onChange={(e) => setSelectedCat(e.target.value)}
-                      disabled={!!isEditing}
-                    >
-                      <option value="">Seleccionar...</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500">
-                      ▼
+                <div className="flex justify-between items-start mb-6 relative z-10">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center border border-volu-border bg-volu-emerald-soft text-volu-emerald">
+                      <CategoryIcon
+                        iconKey={b.categories?.icon}
+                        name={b.categories?.name}
+                        className="w-6 h-6"
+                      />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-lg text-volu-ink leading-tight">
+                        {b.categories?.name}
+                      </h3>
+                      <div className="text-xs text-volu-muted font-mono mt-1">
+                        Meta: {currencySymbol}
+                        {limit.toLocaleString()}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="group">
-                  <label className="text-[10px] uppercase text-zinc-500 font-bold mb-2 block tracking-widest ml-2">
-                    Límite Mensual
-                  </label>
-                  <div className="relative">
-                    <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 w-5 h-5" />
-                    <input
-                      type="number"
-                      className="w-full bg-[#050505] border border-white/10 p-4 pl-12 rounded-2xl outline-none focus:border-emerald-500/50 font-mono text-xl text-white placeholder-zinc-700 transition focus:bg-emerald-500/5"
-                      value={amountLimit}
-                      onChange={(e) => setAmountLimit(e.target.value)}
-                      placeholder="0"
-                    />
+                  <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-volu-paper rounded-xl border border-volu-border p-1">
+                    <button
+                      onClick={() => openEdit(b)}
+                      className="p-2 hover:bg-volu-emerald-soft rounded-lg text-volu-muted hover:text-volu-emerald transition"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => requestDelete(b.id)}
+                      className="p-2 hover:bg-rose-50 rounded-lg text-volu-rose transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
+
+                <div className="relative h-3 bg-volu-paper rounded-full overflow-hidden mb-4 border border-volu-border">
+                  <div
+                    className={`absolute top-0 left-0 h-full rounded-full ${barColor} transition-all duration-1000 ease-out`}
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+
+                <div className="flex justify-between items-end relative z-10">
+                  <div>
+                    <span
+                      className={`text-2xl font-mono font-medium tracking-tighter ${
+                        isOver ? "text-volu-rose" : "text-volu-ink"
+                      }`}
+                    >
+                      {currencySymbol}
+                      {spent.toLocaleString()}
+                    </span>
+                    <span className="text-[10px] text-volu-muted uppercase font-bold ml-2">
+                      Gastado
+                    </span>
+                  </div>
+                  <div
+                    className={`px-2 py-1 rounded-lg text-xs font-bold ${
+                      isOver
+                        ? "bg-rose-50 text-volu-rose border border-rose-200"
+                        : "bg-volu-paper text-volu-muted border border-volu-border"
+                    }`}
+                  >
+                    {Math.round(percentRaw)}%
+                  </div>
+                </div>
+
+                {isOver && (
+                  <div className="mt-4 flex items-center gap-2 text-volu-rose text-xs bg-rose-50 border border-rose-200 p-3 rounded-xl">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      Has excedido el límite por{" "}
+                      <b>
+                        {currencySymbol}
+                        {(spent - limit).toLocaleString()}
+                      </b>
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {budgets.length === 0 && (
+            <button
+              type="button"
+              className="col-span-1 md:col-span-2 py-24 text-center border border-dashed border-volu-border rounded-[32px] text-volu-muted bg-volu-surface hover:bg-volu-emerald-soft/30 hover:border-volu-emerald/30 transition cursor-pointer"
+              onClick={openNew}
+            >
+              <div className="w-16 h-16 bg-volu-emerald-soft rounded-full flex items-center justify-center mx-auto mb-4 border border-volu-emerald/20 text-volu-emerald">
+                <TrendingUp className="w-6 h-6" />
+              </div>
+              <p className="text-lg font-medium text-volu-ink">
+                Sin presupuestos activos
+              </p>
+              <p className="text-sm mt-2">
+                Define topes de gasto para empezar a ahorrar.
+              </p>
+            </button>
+          )}
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm animate-fade-in-up">
+          <div className="bg-volu-surface border border-volu-border p-8 rounded-[32px] w-full max-w-md shadow-[var(--volu-shadow)] relative">
+            <button
+              onClick={() => setShowModal(false)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-volu-paper text-volu-muted hover:text-volu-ink transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h2 className="font-display text-2xl font-semibold mb-8 text-center text-volu-ink">
+              {isEditing ? "Ajustar Límite" : "Nuevo Presupuesto"}
+            </h2>
+
+            <div className="space-y-6">
+              <div>
+                <label className="text-[10px] uppercase text-volu-muted font-bold mb-2 block tracking-widest ml-2">
+                  Categoría
+                </label>
+                <select
+                  className="w-full bg-volu-paper border border-volu-border p-4 rounded-2xl outline-none focus:border-volu-emerald appearance-none text-volu-ink transition"
+                  value={selectedCat}
+                  onChange={(e) => setSelectedCat(e.target.value)}
+                  disabled={!!isEditing}
+                >
+                  <option value="">Seleccionar...</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <div className="flex gap-3 mt-10">
-                <button
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 py-4 rounded-2xl hover:bg-white/5 transition text-zinc-400 font-medium"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleSaveBudget}
-                  className="flex-1 py-4 bg-white text-black rounded-2xl font-bold hover:bg-zinc-200 transition shadow-[0_0_20px_rgba(255,255,255,0.1)]"
-                >
-                  Guardar
-                </button>
+              <div>
+                <label className="text-[10px] uppercase text-volu-muted font-bold mb-2 block tracking-widest ml-2">
+                  Límite Mensual
+                </label>
+                <div className="relative">
+                  <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 text-volu-muted w-5 h-5" />
+                  <input
+                    type="number"
+                    className="w-full bg-volu-paper border border-volu-border p-4 pl-12 rounded-2xl outline-none focus:border-volu-emerald font-mono text-xl text-volu-ink transition"
+                    value={amountLimit}
+                    onChange={(e) => setAmountLimit(e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
               </div>
             </div>
+
+            <div className="flex gap-3 mt-10">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={() => setShowModal(false)}
+              >
+                Cancelar
+              </Button>
+              <Button className="flex-1" onClick={handleSaveBudget}>
+                Guardar
+              </Button>
+            </div>
           </div>
-        )}
-      </main>
-    </div>
+        </div>
+      )}
+    </PageShell>
   );
 };
 

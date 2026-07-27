@@ -1,0 +1,9 @@
+# A string used to distinguish different Supabase projects on the same host. Defaults to the
+# working directory name when creating a new project.
+project_id = "volu-app"
+
+[api]
+enabled = true
+
+[functions.analyze-receipt]
+verify_jwt = true

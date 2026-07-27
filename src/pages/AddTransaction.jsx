@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../services/supabase";
 import { useNavigate } from "react-router-dom";
-import Navbar from "../components/Navbar";
 import {
   ArrowLeft,
   Camera,
@@ -11,86 +10,34 @@ import {
   Plus,
   Sparkles,
   DownloadCloud,
-  // Iconos para Categorías
-  Utensils,
-  Car,
-  Home,
-  Pill,
-  PartyPopper,
-  GraduationCap,
-  Plane,
-  Zap,
-  Laptop,
-  Shirt,
-  Dog,
-  Dumbbell,
-  Coffee,
-  ShoppingBag,
-  Smartphone,
-  HelpCircle,
+  RefreshCw,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
-
-const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-
-// --- MAPA DE ICONOS (Para convertir string <-> componente) ---
-const ICON_MAP = {
-  utensils: <Utensils className="w-5 h-5" />,
-  car: <Car className="w-5 h-5" />,
-  home: <Home className="w-5 h-5" />,
-  pill: <Pill className="w-5 h-5" />,
-  "party-popper": <PartyPopper className="w-5 h-5" />,
-  "graduation-cap": <GraduationCap className="w-5 h-5" />,
-  plane: <Plane className="w-5 h-5" />,
-  zap: <Zap className="w-5 h-5" />,
-  laptop: <Laptop className="w-5 h-5" />,
-  shirt: <Shirt className="w-5 h-5" />,
-  dog: <Dog className="w-5 h-5" />,
-  dumbbell: <Dumbbell className="w-5 h-5" />,
-  coffee: <Coffee className="w-5 h-5" />,
-  "shopping-bag": <ShoppingBag className="w-5 h-5" />,
-  smartphone: <Smartphone className="w-5 h-5" />,
-  "help-circle": <HelpCircle className="w-5 h-5" />,
-};
-
-// Sugerencias con Claves de Iconos
-const SUGGESTED_CATS = [
-  { name: "Comida", iconKey: "utensils" },
-  { name: "Transporte", iconKey: "car" },
-  { name: "Hogar", iconKey: "home" },
-  { name: "Salud", iconKey: "pill" },
-  { name: "Ocio", iconKey: "party-popper" },
-  { name: "Educación", iconKey: "graduation-cap" },
-  { name: "Viajes", iconKey: "plane" },
-  { name: "Servicios", iconKey: "zap" },
-  { name: "Tech", iconKey: "laptop" },
-  { name: "Ropa", iconKey: "shirt" },
-  { name: "Mascotas", iconKey: "dog" },
-  { name: "Fitness", iconKey: "dumbbell" },
-];
+import PageShell from "../components/ui/PageShell";
+import Button from "../components/ui/Button";
+import {
+  CategoryIcon,
+  ICON_MAP,
+  SUGGESTED_CATS,
+} from "../lib/categoryIcons";
 
 const AddTransaction = () => {
   const navigate = useNavigate();
   const notify = useNotification();
   const fileInputRef = useRef(null);
 
-  // Estados del Formulario
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [category, setCategory] = useState("");
   const [isRecurring, setIsRecurring] = useState(false);
-
-  // Estados de UI/Datos
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
-  const [loadingDefaults, setLoadingDefaults] = useState(false); // Estado para carga masiva
-
-  // Estados Modal
+  const [loadingDefaults, setLoadingDefaults] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
   const [newCatName, setNewCatName] = useState("");
-  const [newCatIcon, setNewCatIcon] = useState("help-circle"); // Default key
+  const [newCatIcon, setNewCatIcon] = useState("help-circle");
 
   useEffect(() => {
     fetchCategories();
@@ -99,118 +46,31 @@ const AddTransaction = () => {
   const fetchCategories = async () => {
     const { data } = await supabase.from("categories").select("*");
     if (data) setCategories(data);
-
-    // NOTIFICACIÓN INTELIGENTE: Si no hay categorías, avisar.
     if (data && data.length === 0) {
-      notify.info("Tip: Carga las categorías por defecto para empezar rápido.");
+      notify.info("Tip: carga las categorías por defecto para empezar rápido.");
     }
   };
 
-  // --- FUNCIÓN: Cargar Categorías por Defecto (Seed) ---
   const handleLoadDefaults = async () => {
     setLoadingDefaults(true);
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-
-      // Seleccionamos las 6 más comunes para no saturar
-      const defaults = [
-        {
-          user_id: user.id,
-          name: "Comida",
-          icon: "utensils",
-          type: "expense",
-          color: "#10b981",
-        },
-        {
-          user_id: user.id,
-          name: "Transporte",
-          icon: "car",
-          type: "expense",
-          color: "#3b82f6",
-        },
-        {
-          user_id: user.id,
-          name: "Hogar",
-          icon: "home",
-          type: "expense",
-          color: "#f59e0b",
-        },
-        {
-          user_id: user.id,
-          name: "Servicios",
-          icon: "zap",
-          type: "expense",
-          color: "#eab308",
-        },
-        {
-          user_id: user.id,
-          name: "Salud",
-          icon: "pill",
-          type: "expense",
-          color: "#ef4444",
-        },
-        {
-          user_id: user.id,
-          name: "Ocio",
-          icon: "party-popper",
-          type: "expense",
-          color: "#8b5cf6",
-        },
-      ];
-
-      const { data, error } = await supabase
-        .from("categories")
-        .insert(defaults)
-        .select();
+      const defaults = SUGGESTED_CATS.slice(0, 8).map((c) => ({
+        user_id: user.id,
+        name: c.name,
+        type: c.type || "expense",
+        icon: c.iconKey,
+      }));
+      const { error } = await supabase.from("categories").insert(defaults);
       if (error) throw error;
-
-      setCategories([...categories, ...data]);
-      notify.success("¡Categorías básicas creadas!");
-    } catch (e) {
-      notify.error("Error cargando defaults");
+      notify.success("Categorías cargadas");
+      fetchCategories();
+    } catch {
+      notify.error("No se pudieron cargar");
     } finally {
       setLoadingDefaults(false);
-    }
-  };
-
-  // --- FUNCIÓN: Crear Categoría Manual ---
-  const handleCreateCategory = async () => {
-    if (!newCatName.trim()) return notify.error("Ponle nombre a la categoría");
-
-    setLoading(true);
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      const newCat = {
-        user_id: user.id,
-        name: newCatName,
-        icon: newCatIcon, // Guardamos la KEY del icono (ej: 'car')
-        type: "expense",
-        color: "#10b981",
-      };
-
-      const { data, error } = await supabase
-        .from("categories")
-        .insert([newCat])
-        .select();
-      if (error) throw error;
-
-      const created = data[0];
-      setCategories([...categories, created]);
-      setCategory(created.id);
-
-      setShowCatModal(false);
-      setNewCatName("");
-      setNewCatIcon("help-circle");
-      notify.success(`Categoría "${created.name}" creada`);
-    } catch (e) {
-      notify.error("Error creando categoría");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -219,90 +79,111 @@ const AddTransaction = () => {
     setNewCatIcon(sug.iconKey);
   };
 
-  // Helper para renderizar icono seguro
-  const renderIcon = (iconKey) => {
-    return ICON_MAP[iconKey] || ICON_MAP["help-circle"];
+  const handleCreateCategory = async () => {
+    if (!newCatName.trim()) return notify.error("Nombre requerido");
+    setLoading(true);
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from("categories")
+        .insert([
+          {
+            user_id: user.id,
+            name: newCatName.trim(),
+            type: "expense",
+            icon: newCatIcon,
+          },
+        ])
+        .select()
+        .single();
+      if (error) throw error;
+      setCategories((prev) => [...prev, data]);
+      setCategory(data.id);
+      setShowCatModal(false);
+      setNewCatName("");
+      notify.success("Categoría creada");
+    } catch {
+      notify.error("Error al crear");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // --- FUNCIÓN: Análisis con Gemini (MEJORADA Y ROBUSTA) ---
   const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
 
     setAnalyzing(true);
     try {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onloadend = async () => {
-        const base64Data = reader.result.split(",")[1];
-
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    {
-                      text: `Analiza esta factura/recibo. Responde SOLO con un JSON válido (sin markdown) con este formato: { "total": número, "descripcion": "texto corto", "fecha": "YYYY-MM-DD", "categoria_sugerida": "texto" }. Si no encuentras fecha usa hoy. Moneda: la del recibo.`,
-                    },
-                    { inline_data: { mime_type: file.type, data: base64Data } },
-                  ],
-                },
-              ],
-            }),
-          },
-        );
-
-        // 1. Verificar si la API respondió bien (Manejo de 429)
-        if (!response.ok) {
-          if (response.status === 429) {
-            throw new Error("La IA está saturada (429). Intenta en 1 minuto.");
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result;
+          if (typeof result !== "string") {
+            reject(new Error("No se pudo leer la imagen"));
+            return;
           }
-          throw new Error(`Error del servidor: ${response.status}`);
-        }
+          resolve(result.split(",")[1]);
+        };
+        reader.onerror = () => reject(new Error("Error leyendo archivo"));
+        reader.readAsDataURL(file);
+      });
 
-        const data = await response.json();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sesión requerida");
 
-        // 2. Verificar si la IA realmente mandó texto
-        if (!data.candidates || !data.candidates.length > 0) {
-          throw new Error("La IA no pudo entender la imagen.");
-        }
+      const { data, error } = await supabase.functions.invoke("analyze-receipt", {
+        body: { imageBase64: base64Data, mimeType: file.type },
+      });
 
-        const textResponse = data.candidates[0].content.parts[0].text;
-        const jsonString = textResponse.replace(/```json|```/g, "").trim();
-
+      if (error) {
+        let detail = error.message || "";
         try {
-          const result = JSON.parse(jsonString);
-
-          if (result.total) setAmount(result.total);
-          if (result.descripcion) setDescription(result.descripcion);
-          if (result.fecha) setDate(result.fecha);
-
-          // Intentar emparejar categoría
-          if (result.categoria_sugerida) {
-            const match = categories.find((c) =>
-              c.name
-                .toLowerCase()
-                .includes(result.categoria_sugerida.toLowerCase()),
-            );
-            if (match) setCategory(match.id);
+          if (error.context && typeof error.context.json === "function") {
+            const body = await error.context.json();
+            if (body?.error) detail = body.error;
           }
-          notify.success("¡Datos extraídos!");
-        } catch (jsonError) {
-          throw new Error("La IA respondió algo que no es JSON válido.");
+        } catch {
+          /* ignore parse errors */
         }
-      };
+
+        const status = error.context?.status;
+        if (status === 429 || detail.includes("429") || detail.includes("saturada")) {
+          throw new Error(
+            "Gemini está en límite de cuota (429). Espera 1–2 minutos o revisa tu plan en AI Studio.",
+          );
+        }
+        if (
+          detail.includes("Failed to send") ||
+          detail.includes("not found") ||
+          status === 404
+        ) {
+          throw new Error(
+            "La función analyze-receipt no está desplegada en Supabase.",
+          );
+        }
+        throw new Error(detail || "Error al llamar al escáner");
+      }
+      if (data?.error) throw new Error(data.error);
+
+      if (data.total) setAmount(String(data.total));
+      if (data.descripcion) setDescription(data.descripcion);
+      if (data.fecha) setDate(data.fecha);
+      if (data.categoria_sugerida) {
+        const match = categories.find((c) =>
+          c.name.toLowerCase().includes(data.categoria_sugerida.toLowerCase()),
+        );
+        if (match) setCategory(match.id);
+      }
+      notify.success("¡Datos extraídos!");
     } catch (error) {
-      console.error(error);
-      notify.error(
-        error.message || "No pude leer la imagen. Intenta otra vez.",
-      );
+      notify.error(error.message || "No pude leer la imagen. Intenta otra vez.");
     } finally {
       setAnalyzing(false);
-      // 3. Reset del input para permitir subir la misma imagen si falló
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
@@ -330,14 +211,14 @@ const AddTransaction = () => {
       if (error) throw error;
 
       if (isRecurring) {
+        const dayOfMonth = new Date(date + "T00:00:00").getDate();
         await supabase.from("recurring_transactions").insert([
           {
             user_id: user.id,
             amount: payload.amount,
             description: payload.description,
             category_id: payload.category_id,
-            frequency: "monthly",
-            next_due_date: date,
+            day_of_month: dayOfMonth,
             last_processed_date: date,
           },
         ]);
@@ -346,7 +227,7 @@ const AddTransaction = () => {
 
       notify.success("¡Guardado!");
       navigate("/dashboard");
-    } catch (error) {
+    } catch {
       notify.error("Error al guardar");
     } finally {
       setLoading(false);
@@ -354,53 +235,49 @@ const AddTransaction = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white pb-safe">
-      <Navbar />
-
-      <main className="pt-24 px-6 max-w-lg mx-auto pb-20 animate-fade-in-up">
-        {/* Header */}
+    <PageShell>
+      <div className="max-w-lg mx-auto">
         <div className="flex items-center gap-4 mb-8">
           <button
             onClick={() => navigate(-1)}
-            className="p-2 bg-white/5 rounded-full hover:bg-white/10 transition"
+            className="p-2 bg-volu-surface border border-volu-border rounded-full hover:bg-volu-emerald-soft transition"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-2xl font-bold">Nuevo Movimiento</h1>
+          <h1 className="font-display text-2xl font-semibold">
+            Nuevo movimiento
+          </h1>
         </div>
 
-        {/* Card Principal */}
-        <div className="bg-[#0A0A0A] border border-white/10 rounded-[32px] p-6 shadow-2xl relative overflow-hidden">
-          {/* Input Gigante Monto */}
-          <div className="mb-8 relative">
-            <label className="text-xs text-zinc-500 font-bold uppercase tracking-widest ml-1 mb-2 block">
+        <div className="bg-volu-surface border border-volu-border rounded-[28px] p-6 shadow-[var(--volu-shadow)]">
+          <div className="mb-8">
+            <label className="text-xs text-volu-muted font-bold uppercase tracking-widest ml-1 mb-2 block">
               Monto
             </label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 text-2xl font-light">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-volu-muted text-2xl">
                 $
               </span>
               <input
                 type="number"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full bg-[#050505] border border-white/10 rounded-2xl py-6 pl-10 pr-6 text-4xl font-mono text-white placeholder-zinc-800 outline-none focus:border-emerald-500/50 transition"
+                className="w-full bg-volu-paper border border-volu-border rounded-2xl py-6 pl-10 pr-6 text-4xl font-mono text-volu-ink outline-none focus:border-volu-emerald transition"
                 placeholder="0"
                 autoFocus
               />
             </div>
           </div>
 
-          {/* Selector de Categoría + Botón Rápido */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-2 ml-1">
-              <label className="text-xs text-zinc-500 font-bold uppercase tracking-widest">
+              <label className="text-xs text-volu-muted font-bold uppercase tracking-widest">
                 Categoría
               </label>
               <button
                 type="button"
                 onClick={() => setShowCatModal(true)}
-                className="text-[10px] bg-emerald-500/10 text-emerald-500 px-2 py-1 rounded-lg border border-emerald-500/20 hover:bg-emerald-500/20 transition flex items-center gap-1"
+                className="text-[10px] bg-volu-emerald-soft text-volu-emerald px-2 py-1 rounded-lg border border-volu-emerald/20 hover:bg-emerald-100 transition flex items-center gap-1 font-semibold"
               >
                 <Plus className="w-3 h-3" /> Crear
               </button>
@@ -412,104 +289,87 @@ const AddTransaction = () => {
                   key={cat.id}
                   type="button"
                   onClick={() => setCategory(cat.id)}
-                  className={`p-3 rounded-xl border flex flex-col items-center gap-2 transition ${category === cat.id ? "bg-white text-black border-white" : "bg-white/5 border-transparent text-zinc-400 hover:bg-white/10"}`}
+                  className={`p-3 rounded-xl border flex flex-col items-center gap-2 transition ${category === cat.id ? "bg-volu-emerald text-white border-volu-emerald" : "bg-volu-paper border-volu-border text-volu-muted hover:border-volu-emerald/40"}`}
                 >
-                  {/* Renderizado de icono SVG seguro */}
-                  <span
-                    className={
-                      category === cat.id ? "text-black" : "text-zinc-400"
-                    }
-                  >
-                    {renderIcon(cat.icon)}
-                  </span>
+                  <CategoryIcon iconKey={cat.icon} name={cat.name} />
                   <span className="text-[10px] font-medium truncate w-full text-center">
                     {cat.name}
                   </span>
                 </button>
               ))}
 
-              {/* ESTADO VACÍO: Botón de Carga Default */}
               {categories.length === 0 && (
-                <div className="col-span-3 py-6 px-4 border border-dashed border-white/10 rounded-2xl bg-white/2 flex flex-col items-center justify-center text-center gap-3">
-                  <p className="text-xs text-zinc-500">
+                <div className="col-span-3 py-6 px-4 border border-dashed border-volu-border rounded-2xl bg-volu-paper flex flex-col items-center gap-3">
+                  <p className="text-xs text-volu-muted">
                     ¿Sin ideas? Carga las básicas.
                   </p>
-                  <button
+                  <Button
+                    size="sm"
                     onClick={handleLoadDefaults}
                     disabled={loadingDefaults}
-                    className="px-4 py-2 bg-white text-black rounded-full text-xs font-bold hover:scale-105 transition flex items-center gap-2"
                   >
                     {loadingDefaults ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
                       <DownloadCloud className="w-3 h-3" />
                     )}
-                    Cargar Predeterminadas
-                  </button>
+                    Cargar predeterminadas
+                  </Button>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Inputs Secundarios */}
           <div className="space-y-4 mb-8">
             <div>
-              <label className="text-xs text-zinc-500 font-bold uppercase tracking-widest ml-1 mb-2 block">
+              <label className="text-xs text-volu-muted font-bold uppercase tracking-widest ml-1 mb-2 block">
                 Descripción
               </label>
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-sm text-white focus:border-white/30 outline-none"
+                className="w-full bg-volu-paper border border-volu-border rounded-xl p-4 text-sm outline-none focus:border-volu-emerald"
                 placeholder="¿En qué gastaste?"
               />
             </div>
 
             <div className="flex gap-4">
               <div className="flex-1">
-                <label className="text-xs text-zinc-500 font-bold uppercase tracking-widest ml-1 mb-2 block">
+                <label className="text-xs text-volu-muted font-bold uppercase tracking-widest ml-1 mb-2 block">
                   Fecha
                 </label>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-sm text-white focus:border-white/30 outline-none [color-scheme:dark]"
+                  className="w-full bg-volu-paper border border-volu-border rounded-xl p-4 text-sm outline-none focus:border-volu-emerald"
                 />
               </div>
               <div className="flex items-end pb-1">
                 <button
                   type="button"
                   onClick={() => setIsRecurring(!isRecurring)}
-                  className={`px-4 py-3 rounded-xl border flex items-center gap-2 text-sm transition h-[52px] ${isRecurring ? "bg-indigo-500/20 border-indigo-500 text-indigo-400" : "bg-white/5 border-white/10 text-zinc-500"}`}
+                  className={`px-4 py-3 rounded-xl border flex items-center gap-2 text-sm transition h-[52px] ${isRecurring ? "bg-volu-emerald-soft border-volu-emerald text-volu-emerald" : "bg-volu-paper border-volu-border text-volu-muted"}`}
                 >
-                  <Loader2
-                    className={`w-4 h-4 ${isRecurring && "animate-spin-slow"}`}
-                  />
+                  <RefreshCw className="w-4 h-4" />
                   {isRecurring ? "Mensual" : "Repetir"}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Botones de Acción */}
           <div className="flex flex-col gap-3">
-            <button
-              onClick={handleSubmit}
-              disabled={loading}
-              className="w-full bg-white text-black font-bold py-4 rounded-2xl hover:bg-zinc-200 transition shadow-[0_0_20px_rgba(255,255,255,0.1)] flex items-center justify-center gap-2"
-            >
+            <Button onClick={handleSubmit} disabled={loading} className="w-full py-4">
               {loading ? (
                 <Loader2 className="animate-spin" />
               ) : (
                 <Check className="w-5 h-5" />
               )}
-              Guardar Movimiento
-            </button>
+              Guardar movimiento
+            </Button>
 
-            {/* Botón IA Scanner */}
-            <div className="relative">
+            <div>
               <input
                 type="file"
                 ref={fileInputRef}
@@ -517,64 +377,60 @@ const AddTransaction = () => {
                 className="hidden"
                 onChange={handleImageUpload}
               />
-              <button
-                onClick={() => fileInputRef.current.click()}
+              <Button
+                variant="secondary"
+                className="w-full py-4"
+                onClick={() => fileInputRef.current?.click()}
                 disabled={analyzing}
-                className="w-full bg-linear-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 text-indigo-300 font-medium py-4 rounded-2xl hover:bg-indigo-500/20 transition flex items-center justify-center gap-2"
               >
                 {analyzing ? (
                   <>
-                    {" "}
-                    <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />{" "}
-                    <span className="animate-pulse">Analizando...</span>{" "}
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Analizando...
                   </>
                 ) : (
                   <>
-                    {" "}
-                    <Camera className="w-5 h-5" /> Escanear con IA{" "}
+                    <Camera className="w-5 h-5" /> Escanear con IA
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
-      </main>
+      </div>
 
-      {/* --- MODAL PARA CREAR CATEGORÍA (SVG EDITION) --- */}
       {showCatModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#111] border border-white/10 rounded-3xl p-6 w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm animate-fade-in">
+          <div className="bg-volu-surface border border-volu-border rounded-3xl p-6 w-full max-w-sm shadow-[var(--volu-shadow)] max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold text-white">Nueva Categoría</h3>
+              <h3 className="text-lg font-bold">Nueva categoría</h3>
               <button
                 onClick={() => setShowCatModal(false)}
-                className="p-2 bg-white/5 rounded-full hover:bg-white/10 text-zinc-400"
+                className="p-2 bg-volu-paper rounded-full hover:bg-volu-emerald-soft"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-4">
-              {/* Input Nombre */}
               <div>
-                <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
+                <label className="text-xs font-bold text-volu-muted uppercase ml-1">
                   Nombre
                 </label>
                 <input
                   autoFocus
                   type="text"
-                  className="w-full bg-black border border-white/20 rounded-xl p-3 text-white mt-2 focus:border-emerald-500 outline-none"
-                  placeholder="Ej: Taxi, Cerveza..."
+                  className="w-full bg-volu-paper border border-volu-border rounded-xl p-3 mt-2 focus:border-volu-emerald outline-none"
+                  placeholder="Ej: Taxi, Café..."
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
                 />
               </div>
 
-              {/* SUGERENCIAS RÁPIDAS (SVGs) */}
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <Sparkles className="w-3 h-3 text-emerald-500" />
-                  <label className="text-xs font-bold text-zinc-500 uppercase">
+                  <Sparkles className="w-3 h-3 text-volu-emerald" />
+                  <label className="text-xs font-bold text-volu-muted uppercase">
                     Sugerencias
                   </label>
                 </div>
@@ -582,53 +438,54 @@ const AddTransaction = () => {
                   {SUGGESTED_CATS.map((sug) => (
                     <button
                       key={sug.name}
+                      type="button"
                       onClick={() => pickSuggestion(sug)}
-                      className="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-xs text-zinc-300 transition flex items-center gap-2"
+                      className="px-3 py-2 rounded-lg bg-volu-paper hover:bg-volu-emerald-soft border border-volu-border text-xs transition flex items-center gap-2"
                     >
-                      {/* Renderizamos el SVG pequeño */}
-                      <span className="opacity-70">
-                        {ICON_MAP[sug.iconKey]}
-                      </span>
-                      <span>{sug.name}</span>
+                      <CategoryIcon
+                        iconKey={sug.iconKey}
+                        className="w-3.5 h-3.5"
+                      />
+                      {sug.name}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Selector de Icono Manual (SVGs) */}
               <div>
-                <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
-                  Icono Personalizado
+                <label className="text-xs font-bold text-volu-muted uppercase ml-1">
+                  Icono
                 </label>
                 <div className="flex gap-2 mt-2 overflow-x-auto pb-2 scrollbar-hide">
                   {Object.keys(ICON_MAP).map((key) => (
                     <button
                       key={key}
+                      type="button"
                       onClick={() => setNewCatIcon(key)}
-                      className={`w-10 h-10 rounded-lg flex items-center justify-center text-zinc-300 border transition shrink-0 ${newCatIcon === key ? "bg-emerald-500/20 border-emerald-500 text-emerald-400" : "bg-white/5 border-transparent"}`}
+                      className={`w-10 h-10 rounded-lg flex items-center justify-center border transition shrink-0 ${newCatIcon === key ? "bg-volu-emerald-soft border-volu-emerald text-volu-emerald" : "bg-volu-paper border-volu-border"}`}
                     >
-                      {ICON_MAP[key]}
+                      <CategoryIcon iconKey={key} className="w-4 h-4" />
                     </button>
                   ))}
                 </div>
               </div>
 
-              <button
+              <Button
                 onClick={handleCreateCategory}
                 disabled={loading}
-                className="w-full bg-emerald-500 text-black font-bold py-3 rounded-xl hover:bg-emerald-400 transition mt-4"
+                className="w-full"
               >
                 {loading ? (
-                  <Loader2 className="w-5 h-5 animate-spin mx-auto" />
+                  <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
-                  "Crear Categoría"
+                  "Crear categoría"
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };
 

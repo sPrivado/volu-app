@@ -1,16 +1,49 @@
-# React + Vite
+# Volu.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Finanzas personales inteligentes: registra gastos, presupuestos y metas, y escanea recibos con IA.
 
-Currently, two official plugins are available:
+**Live:** [volu-app.vercel.app](https://volu-app.vercel.app)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Stack
 
-## React Compiler
+- React 19 + Vite (rolldown) + Tailwind CSS 4
+- Supabase (Auth + Postgres + Edge Functions)
+- Recharts, Lucide, PWA
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Setup local
 
-## Expanding the ESLint configuration
+```bash
+cp .env.example .env
+# Completa VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+npm install
+npm run dev
+```
+
+### Gemini (escaneo de recibos)
+
+La clave **no** va en el cliente. Despliega la Edge Function y configura el secret:
+
+```bash
+supabase functions deploy analyze-receipt
+supabase secrets set GEMINI_API_KEY=tu_clave
+```
+
+Ver [docs/schema.md](docs/schema.md) para tablas y checklist RLS.
+
+## Scripts
+
+| Comando | Descripción |
+|---------|-------------|
+| `npm run dev` | Dev server |
+| `npm run build` | Build producción |
+| `npm run preview` | Preview del build |
+| `npm run lint` | ESLint |
+
+## Estructura
+
+- `src/pages` — pantallas
+- `src/components` — UI compartida (Navbar, modales, design system)
+- `src/services` — Supabase client + recurrentes
+- `src/lib` — moneda, iconos de categoría
+- `supabase/functions` — proxy Gemini autenticado

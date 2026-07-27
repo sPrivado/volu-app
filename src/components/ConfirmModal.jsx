@@ -1,36 +1,31 @@
 import { AlertTriangle } from "lucide-react";
+import Button from "./ui/Button";
 
 const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-10000 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="bg-[#0A0A0A] border border-white/20 w-full max-w-sm rounded-3xl p-6 shadow-2xl scale-100 animate-jump-in">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm animate-fade-in">
+      <div className="bg-volu-surface border border-volu-border w-full max-w-sm rounded-3xl p-6 shadow-[var(--volu-shadow)] scale-100 animate-jump-in">
         <div className="flex flex-col items-center text-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500">
+          <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center text-volu-rose border border-rose-200">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white">
+            <h3 className="text-lg font-display font-semibold text-volu-ink">
               {title || "¿Estás seguro?"}
             </h3>
-            <p className="text-sm text-zinc-500 mt-1">
+            <p className="text-sm text-volu-muted mt-1">
               {message || "Esta acción no se puede deshacer."}
             </p>
           </div>
           <div className="flex gap-3 w-full mt-2">
-            <button
-              onClick={onClose}
-              className="flex-1 py-3 rounded-xl bg-zinc-900 text-zinc-400 font-bold hover:bg-zinc-800 transition"
-            >
+            <Button variant="secondary" className="flex-1" onClick={onClose}>
               Cancelar
-            </button>
-            <button
-              onClick={onConfirm}
-              className="flex-1 py-3 rounded-xl bg-white text-black font-bold hover:bg-rose-500 hover:text-white transition"
-            >
+            </Button>
+            <Button variant="danger" className="flex-1" onClick={onConfirm}>
               Confirmar
-            </button>
+            </Button>
           </div>
         </div>
       </div>

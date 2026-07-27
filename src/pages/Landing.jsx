@@ -1,281 +1,173 @@
-import { Link, Navigate } from "react-router-dom"; // <--- Importamos Navigate
-import { useAuth } from "../context/AuthContext"; // <--- Importamos AuthContext
-import {
-  ArrowRight,
-  BarChart3,
-  Wallet,
-  Globe,
-  ArrowUpRight,
-  Plus,
-  Smartphone,
-} from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import Button from "../components/ui/Button";
 
 const Landing = () => {
-  const { user, loading } = useAuth(); // <--- Verificamos sesión
+  const { user, loading } = useAuth();
 
-  // SI YA HAY USUARIO, LO MANDAMOS AL DASHBOARD
   if (!loading && user) {
     return <Navigate to="/dashboard" replace />;
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#050505] text-white font-sans selection:bg-white/20 overflow-x-hidden">
-      {/* --- FONDO DE LUJO (SPOTLIGHT) --- */}
+    <div className="min-h-screen flex flex-col bg-volu-paper text-volu-ink overflow-x-hidden">
       <div className="fixed inset-0 z-0 pointer-events-none">
-        <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/3 rounded-full blur-[120px]"></div>
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[90vw] h-[50vw] max-w-5xl bg-volu-emerald/15 rounded-full blur-[100px]" />
+        <div className="absolute bottom-0 right-0 w-[40vw] h-[40vw] bg-emerald-200/40 rounded-full blur-[80px]" />
       </div>
 
-      {/* --- NAVBAR --- */}
-      <nav className="w-full max-w-7xl mx-auto p-8 flex justify-between items-center relative z-20">
-        <div className="text-xl font-semibold tracking-tight flex items-center gap-3">
-          {/* LOGO REAL */}
-          <img src="/logo.svg" alt="Volu" className="w-8 h-8" />
+      <nav className="w-full max-w-6xl mx-auto px-6 py-6 flex justify-between items-center relative z-20 animate-fade-in">
+        <div className="font-display text-2xl font-semibold tracking-tight flex items-center gap-3">
+          <img src="/logo.svg" alt="Volu" className="w-9 h-9 rounded-xl" />
           Volu.
         </div>
-        <div className="flex gap-6 items-center">
+        <div className="flex gap-4 items-center">
           <Link
             to="/login"
-            className="text-sm text-zinc-400 hover:text-white transition"
+            className="text-sm font-medium text-volu-muted hover:text-volu-ink transition"
           >
             Log in
           </Link>
-          <Link
-            to="/login"
-            className="group flex items-center gap-2 bg-white text-black px-5 py-2.5 rounded-full text-sm font-medium hover:bg-zinc-200 transition"
-          >
-            Empezar
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          <Link to="/login">
+            <Button size="sm" className="group">
+              Empezar
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            </Button>
           </Link>
         </div>
       </nav>
 
-      {/* --- HERO SECTION --- */}
-      <main className="flex-1 flex flex-col items-center pt-16 md:pt-32 px-4 relative z-10 w-full max-w-7xl mx-auto">
-        <h1 className="text-5xl md:text-8xl font-medium text-center tracking-tight mb-8 leading-[1.05] text-white">
-          Inteligencia financiera <br />
-          para el día a día.
-        </h1>
-
-        <p className="text-lg md:text-xl text-zinc-400 text-center max-w-2xl mb-12 leading-relaxed font-light">
-          Deja las hojas de cálculo en el pasado.{" "}
-          <br className="hidden md:block" />
-          Gestiona tu patrimonio con una interfaz diseñada para la claridad
-          absoluta.
-        </p>
-
-        <div className="flex flex-col md:flex-row gap-4 mb-24 w-full md:w-auto">
-          <Link
-            to="/login"
-            className="px-8 py-4 bg-white text-black hover:bg-zinc-200 rounded-full font-medium transition-all text-center flex items-center justify-center gap-2"
-          >
-            Crear cuenta
-            <ArrowUpRight className="w-4 h-4" />
-          </Link>
-          <a
-            href="#features"
-            className="px-8 py-4 bg-transparent border border-white/20 hover:bg-white/5 text-white rounded-full font-medium transition-all text-center"
-          >
-            Cómo funciona
-          </a>
-        </div>
-
-        {/* --- MOCKUP (REDISEÑADO EXACTO AL DASHBOARD) --- */}
-        <div className="w-full max-w-6xl relative animate-fade-in-up delay-300 perspective-1000">
-          <div className="relative bg-[#050505] border border-white/10 rounded-[32px] p-8 shadow-2xl transform rotate-x-12 overflow-hidden ring-1 ring-white/5">
-            {/* Header Falso: Hola Usuario + Botón Nuevo */}
-            <div className="flex justify-between items-end mb-8">
-              <div className="space-y-3">
-                <h2 className="text-4xl font-medium text-white tracking-tight">
-                  Hola, Usuario
-                </h2>
-                <div className="flex gap-2">
-                  <div className="h-8 w-32 bg-[#0A0A0A] border border-white/10 rounded-xl"></div>
-                  <div className="h-8 w-12 bg-emerald-500/10 border border-emerald-500/20 rounded-xl"></div>
-                </div>
-              </div>
-              <div className="px-6 py-3 bg-white text-black rounded-full font-bold text-sm flex items-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]">
-                <Plus className="w-4 h-4" /> Nuevo Movimiento
-              </div>
-            </div>
-
-            {/* Grid Principal (Layout 1/3 + 2/3) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-              {/* Columna Izquierda: Métricas */}
-              <div className="col-span-1 flex flex-col gap-6">
-                {/* Tarjeta Patrimonio (Grande) */}
-                <div className="bg-[#0A0A0A] border border-white/10 p-6 rounded-[32px] h-40 flex flex-col justify-center relative overflow-hidden">
-                  {/* Brillo sutil */}
-                  <div className="absolute top-0 right-0 w-20 h-20 bg-white/5 blur-2xl rounded-full"></div>
-                  <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-widest mb-2">
-                    Patrimonio Neto
-                  </div>
-                  <div className="text-3xl font-mono text-white tracking-tight">
-                    $ 1.500.000
-                  </div>
-                </div>
-
-                {/* Tarjetas Pequeñas (Ingresos/Gastos) */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-[#0A0A0A] border border-white/10 p-5 rounded-[24px]">
-                    <div className="text-emerald-400 mb-2">
-                      <ArrowUpRight className="w-5 h-5" />
-                    </div>
-                    <div className="text-sm font-mono text-white">+1,5 M</div>
-                  </div>
-                  <div className="bg-[#0A0A0A] border border-white/10 p-5 rounded-[24px]">
-                    <div className="text-rose-400 mb-2">
-                      <ArrowUpRight className="w-5 h-5 rotate-90" />
-                    </div>
-                    <div className="text-sm font-mono text-white">-0</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Columna Derecha: Gráfico Tendencia (Estilo Exponencial) */}
-              <div className="col-span-2 bg-[#0A0A0A]/50 border border-white/10 p-8 rounded-[32px] h-[300px] relative overflow-hidden flex flex-col">
-                <div className="mb-4">
-                  <h3 className="text-lg font-medium text-white">
-                    Tendencia Financiera
-                  </h3>
-                  <div className="text-xs text-zinc-600">
-                    Valores expresados en COP
-                  </div>
-                </div>
-
-                {/* Simulación SVG de Gráfico Exponencial */}
-                <div className="flex-1 w-full relative flex items-end">
-                  {/* Ejes falsos */}
-                  <div className="absolute bottom-0 left-0 w-full h-[1px] bg-white/5"></div>
-                  <div className="absolute bottom-0 left-0 w-[1px] h-full bg-white/5"></div>
-
-                  <svg
-                    viewBox="0 0 400 150"
-                    className="w-full h-full overflow-visible"
-                  >
-                    <defs>
-                      <linearGradient
-                        id="gradientChart"
-                        x1="0"
-                        x2="0"
-                        y1="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#ffffff"
-                          stopOpacity="0.2"
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor="#ffffff"
-                          stopOpacity="0"
-                        />
-                      </linearGradient>
-                    </defs>
-                    {/* Línea que empieza plana y sube al final (como tu imagen) */}
-                    <path
-                      d="M0 140 L 300 140 Q 350 140 380 20"
-                      fill="none"
-                      stroke="white"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M0 140 L 300 140 Q 350 140 380 20 L 380 150 L 0 150 Z"
-                      fill="url(#gradientChart)"
-                      stroke="none"
-                    />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            {/* Fila Inferior: Tabla y Distribución */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Tabla Movimientos (Ancho) */}
-              <div className="col-span-2 bg-[#0A0A0A]/50 border border-white/10 p-6 rounded-[32px]">
-                <div className="text-lg font-medium mb-4">Movimientos</div>
-                {/* Fila Ejemplo */}
-                <div className="flex items-center justify-between p-3 bg-white/5 rounded-2xl border border-white/5">
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center">
-                      <div className="w-4 h-5 bg-zinc-600 rounded-sm"></div>
-                    </div>
-                    <span className="text-sm font-medium">Salario</span>
-                  </div>
-                  <div className="text-emerald-400 font-mono font-bold text-sm">
-                    + $ 1.500.000
-                  </div>
-                </div>
-              </div>
-
-              {/* Distribución (Angosto) */}
-              <div className="col-span-1 bg-[#0A0A0A]/50 border border-white/10 p-6 rounded-[32px] flex flex-col items-center justify-center">
-                <div className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-4">
-                  Distribución
-                </div>
-                {/* Circle Placeholder */}
-                <div className="w-24 h-24 rounded-full border-[6px] border-zinc-800 border-t-white"></div>
-              </div>
-            </div>
-
-            {/* Overlay de Brillo para realismo */}
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#050505]/50 pointer-events-none"></div>
+      <main className="flex-1 flex flex-col relative z-10 w-full">
+        <section className="px-6 pt-10 md:pt-16 pb-8 max-w-6xl mx-auto w-full text-center">
+          <p className="font-display text-4xl md:text-6xl lg:text-7xl font-semibold tracking-tight text-volu-ink mb-4 animate-stagger-1">
+            Volu.
+          </p>
+          <h1 className="text-2xl md:text-4xl font-semibold tracking-tight text-volu-ink/90 mb-4 max-w-2xl mx-auto animate-stagger-2">
+            Tu dinero, claro cada día.
+          </h1>
+          <p className="text-base md:text-lg text-volu-muted max-w-xl mx-auto mb-8 leading-relaxed animate-stagger-3">
+            Registra gastos, escanea recibos con IA y sigue presupuestos sin
+            hojas de cálculo.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center animate-stagger-3">
+            <Link to="/login">
+              <Button size="lg" className="w-full sm:w-auto group">
+                Crear cuenta
+                <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+              </Button>
+            </Link>
+            <a href="#producto">
+              <Button
+                size="lg"
+                variant="secondary"
+                className="w-full sm:w-auto"
+              >
+                Ver el producto
+              </Button>
+            </a>
           </div>
-        </div>
+        </section>
+
+        <section
+          id="producto"
+          className="w-full mt-4 md:mt-8 animate-mock-rise"
+          aria-label="Vista previa del dashboard"
+        >
+          <div className="w-full bg-volu-ink text-volu-paper px-4 md:px-10 pt-10 md:pt-14 pb-0 overflow-hidden">
+            <div className="max-w-5xl mx-auto">
+              <div className="rounded-t-[28px] bg-volu-paper text-volu-ink border border-volu-border/20 border-b-0 shadow-[0_-20px_60px_rgba(0,0,0,0.25)] overflow-hidden">
+                <div className="flex items-center gap-2 px-5 py-3 border-b border-volu-border bg-white/80">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-volu-emerald" />
+                  <span className="ml-3 text-xs text-volu-muted font-medium">
+                    Dashboard · Volu
+                  </span>
+                </div>
+                <div className="p-6 md:p-10 bg-gradient-to-b from-white to-volu-paper">
+                  <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                    <div>
+                      <p className="text-sm text-volu-muted mb-1">
+                        Hola, Ana
+                      </p>
+                      <p className="font-display text-4xl md:text-5xl font-semibold tracking-tight">
+                        $ 2.480.000
+                      </p>
+                      <p className="text-sm text-volu-emerald font-semibold mt-1">
+                        +12% este mes
+                      </p>
+                    </div>
+                    <div className="inline-flex items-center gap-2 bg-volu-emerald text-white px-5 py-3 rounded-full text-sm font-semibold">
+                      + Nuevo movimiento
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div className="md:col-span-2 h-44 rounded-3xl bg-volu-emerald-soft/60 border border-volu-emerald/20 p-5 flex flex-col">
+                      <p className="text-xs font-bold uppercase tracking-wider text-volu-muted mb-3">
+                        Tendencia
+                      </p>
+                      <svg
+                        viewBox="0 0 400 120"
+                        className="w-full flex-1"
+                        preserveAspectRatio="none"
+                      >
+                        <defs>
+                          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#059669" stopOpacity="0.35" />
+                            <stop offset="100%" stopColor="#059669" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="M0 90 C 60 88, 100 70, 140 65 C 200 55, 240 80, 280 50 C 320 25, 360 30, 400 18 L 400 120 L 0 120 Z"
+                          fill="url(#areaFill)"
+                        />
+                        <path
+                          d="M0 90 C 60 88, 100 70, 140 65 C 200 55, 240 80, 280 50 C 320 25, 360 30, 400 18"
+                          fill="none"
+                          stroke="#059669"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                    <div className="h-44 rounded-3xl bg-white border border-volu-border p-5 flex flex-col justify-between">
+                      <p className="text-xs font-bold uppercase tracking-wider text-volu-muted">
+                        Este mes
+                      </p>
+                      <div>
+                        <p className="text-sm text-volu-muted">Ingresos</p>
+                        <p className="text-xl font-semibold text-volu-emerald">
+                          +$3.2M
+                        </p>
+                        <p className="text-sm text-volu-muted mt-2">Gastos</p>
+                        <p className="text-xl font-semibold text-volu-rose">
+                          −$720K
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rounded-3xl bg-white border border-volu-border p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-2xl bg-volu-emerald-soft text-volu-emerald flex items-center justify-center text-sm font-bold">
+                        C
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold">Café oficina</p>
+                        <p className="text-xs text-volu-muted">Hoy · Comida</p>
+                      </div>
+                    </div>
+                    <p className="font-semibold text-volu-rose">−$18.500</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      {/* --- FEATURE SECTION --- */}
-      <section
-        id="features"
-        className="py-32 px-4 relative z-10 w-full max-w-7xl mx-auto"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="group p-10 rounded-3xl border border-white/10 bg-white/2 hover:bg-white/4 transition duration-500">
-            <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center text-white mb-6 group-hover:scale-105 transition">
-              <BarChart3 className="w-6 h-6 stroke-[1.5px]" />
-            </div>
-            <h3 className="text-xl font-medium text-white mb-3">
-              Análisis Profundo
-            </h3>
-            <p className="text-zinc-400 leading-relaxed">
-              No solo registres gastos. Entiende tus hábitos de consumo con
-              gráficos que te dicen la verdad sobre tu dinero.
-            </p>
-          </div>
-
-          <div className="group p-10 rounded-3xl border border-white/10 bg-white/2 hover:bg-white/4 transition duration-500">
-            <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center text-white mb-6 group-hover:scale-105 transition">
-              <Globe className="w-6 h-6 stroke-[1.5px]" />
-            </div>
-            <h3 className="text-xl font-medium text-white mb-3">
-              Control Total
-            </h3>
-            <p className="text-zinc-400 leading-relaxed">
-              Tus datos te pertenecen. Expórtalos a CSV cuando quieras. Sin
-              candados, sin letras pequeñas. Libertad financiera real.
-            </p>
-          </div>
-
-          <div className="group p-10 rounded-3xl border border-white/10 bg-white/2 hover:bg-white/4 transition duration-500">
-            <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center text-white mb-6 group-hover:scale-105 transition">
-              <Smartphone className="w-6 h-6 stroke-[1.5px]" />
-            </div>
-            <h3 className="text-xl font-medium text-white mb-3">Ecosistema</h3>
-            <p className="text-zinc-400 leading-relaxed">
-              Una experiencia fluida en tu escritorio o en tu móvil. Diseñado
-              para sentirse nativo en cualquier dispositivo.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* --- FOOTER --- */}
-      <footer className="py-12 border-t border-white/5 bg-[#050505] text-center relative z-10">
-        <p className="text-zinc-600 text-sm font-medium">
-          &copy; 2026 Volu Finance.
-        </p>
+      <footer className="relative z-10 py-8 text-center bg-volu-ink text-volu-paper/60 text-sm">
+        © {new Date().getFullYear()} Volu.
       </footer>
     </div>
   );

@@ -8,26 +8,60 @@ import {
   Lock,
   User,
   AlertCircle,
-  CheckSquare, // Icono activado
-  Square, // Icono desactivado
+  CheckSquare,
+  Square,
 } from "lucide-react";
+import { useNotification } from "../context/NotificationContext";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
+
+const REMEMBER_KEY = "volu_remember_me";
 
 const Login = () => {
   const navigate = useNavigate();
+  const notify = useNotification();
 
-  // Estados del formulario
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-
-  // --- ESTADO RECORDAR USUARIO (Por defecto TRUE) ---
-  const [rememberMe, setRememberMe] = useState(true);
-
-  // Estados de interfaz
+  const [rememberMe, setRememberMe] = useState(() => {
+    const saved = localStorage.getItem(REMEMBER_KEY);
+    return saved === null ? true : saved === "true";
+  });
   const [loading, setLoading] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+
+  const configureSessionStorage = (persist) => {
+    localStorage.setItem(REMEMBER_KEY, String(persist));
+    // Supabase persists to localStorage by default. When "remember" is off,
+    // we clear session on tab close by also mirroring a session flag.
+    if (persist) {
+      sessionStorage.removeItem("volu_ephemeral_session");
+    } else {
+      sessionStorage.setItem("volu_ephemeral_session", "1");
+    }
+  };
+
+  const handlePasswordReset = async (e) => {
+    e.preventDefault();
+    if (!email) return notify.error("Ingresa tu email");
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) throw error;
+      notify.success("Te enviamos un enlace para restablecer la contraseña");
+      setResetMode(false);
+    } catch (error) {
+      notify.error(error.message || "No se pudo enviar el correo");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -35,7 +69,6 @@ const Login = () => {
 
     try {
       if (isRegistering) {
-        // --- PROCESO DE REGISTRO ---
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -52,21 +85,23 @@ const Login = () => {
         if (data.user && !data.session) {
           setNeedsVerification(true);
         } else if (data.session) {
+          configureSessionStorage(true);
           navigate("/dashboard");
         }
       } else {
-        // --- PROCESO DE LOGIN ---
-
-        // NOTA TÉCNICA: Supabase usa LocalStorage por defecto (sesión duradera).
-        // Al dejar 'rememberMe' en true, usamos el comportamiento estándar.
-        // Si el usuario reporta desconexiones, esto visualmente confirma que la app intenta recordarlo.
-
+        configureSessionStorage(rememberMe);
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
 
         if (error) throw error;
+
+        if (!rememberMe) {
+          // Mark session as ephemeral; AuthContext clears on unload when set.
+          sessionStorage.setItem("volu_ephemeral_session", "1");
+        }
+
         navigate("/dashboard");
       }
     } catch (error) {
@@ -74,202 +109,192 @@ const Login = () => {
       if (msg.includes("Email not confirmed"))
         msg = "Tu correo no ha sido confirmado aún. Revísalo.";
       if (msg.includes("Invalid login")) msg = "Credenciales incorrectas.";
-      alert(msg);
+      notify.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  // --- PANTALLA DE ÉXITO (VERIFICACIÓN) ---
   if (needsVerification) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 font-sans relative overflow-hidden">
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
-          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
-        </div>
-
-        <div className="w-full max-w-md bg-[#0A0A0A] border border-white/10 p-8 rounded-3xl text-center relative z-10 shadow-2xl animate-fade-in-up">
-          <div className="w-16 h-16 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6 border border-emerald-500/20">
+      <div className="min-h-screen flex items-center justify-center bg-volu-paper text-volu-ink p-4 relative overflow-hidden">
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[70vw] h-[40vw] bg-volu-emerald/15 rounded-full blur-[90px]" />
+        <div className="w-full max-w-md bg-volu-surface border border-volu-border p-8 rounded-3xl text-center relative z-10 shadow-[var(--volu-shadow)] animate-fade-in-up">
+          <div className="w-16 h-16 bg-volu-emerald-soft text-volu-emerald rounded-full flex items-center justify-center mx-auto mb-6">
             <Mail className="w-8 h-8" />
           </div>
-          <h2 className="text-2xl font-medium text-white mb-2">¡Casi listo!</h2>
-          <p className="text-zinc-400 mb-6">
-            Hemos enviado un enlace de confirmación a <br />{" "}
-            <span className="text-white font-medium">{email}</span>.
+          <h2 className="font-display text-2xl font-semibold mb-2">
+            ¡Casi listo!
+          </h2>
+          <p className="text-volu-muted mb-6">
+            Enviamos un enlace de confirmación a{" "}
+            <span className="text-volu-ink font-medium">{email}</span>.
           </p>
-          <div className="bg-white/3 border border-white/5 p-4 rounded-xl text-sm text-zinc-500 mb-6">
+          <div className="bg-volu-paper border border-volu-border p-4 rounded-2xl text-sm text-volu-muted mb-6">
             <p className="flex items-start gap-2 text-left">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              Por seguridad, no podrás acceder a tu cuenta hasta que verifiques
-              tu correo.
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-volu-emerald" />
+              No podrás acceder hasta verificar tu correo.
             </p>
           </div>
-          <button
-            onClick={() => window.location.reload()}
-            className="w-full bg-white text-black font-bold py-3.5 rounded-xl hover:bg-zinc-200 transition"
-          >
+          <Button className="w-full" onClick={() => window.location.reload()}>
             Volver al inicio
-          </button>
+          </Button>
         </div>
       </div>
     );
   }
 
-  // --- PANTALLA NORMAL (LOGIN / REGISTRO) ---
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white p-4 relative overflow-hidden font-sans selection:bg-white/20">
-      {/* Fondo Ambiental */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <div className="absolute top-[-50%] left-1/2 -translate-x-1/2 w-[80vw] h-[80vw] bg-white/2 rounded-full blur-[120px]"></div>
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
-      </div>
+    <div className="min-h-screen flex items-center justify-center bg-volu-paper text-volu-ink p-4 relative overflow-hidden">
+      <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[70vw] h-[40vw] bg-volu-emerald/15 rounded-full blur-[90px] pointer-events-none" />
 
       <Link
         to="/"
-        className="absolute top-8 left-8 flex items-center gap-2 text-zinc-500 hover:text-white transition text-sm font-medium z-20 group"
+        className="absolute top-8 left-8 flex items-center gap-2 text-volu-muted hover:text-volu-ink transition text-sm font-medium z-20 group"
       >
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
         <span className="hidden sm:inline">Volver al inicio</span>
       </Link>
 
-      <div className="w-full max-w-100 relative z-10 animate-fade-in-up">
-        <div className="text-center mb-10">
-          {/* LOGO REAL */}
+      <div className="w-full max-w-md relative z-10 animate-fade-in-up">
+        <div className="text-center mb-8">
           <img
             src="/logo.svg"
             alt="Volu Logo"
-            className="w-12 h-12 mx-auto mb-6 drop-shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+            className="w-12 h-12 mx-auto mb-5 rounded-2xl"
           />
-          <h2 className="text-2xl font-medium tracking-tight text-white mb-2">
-            {isRegistering ? "Crear Cuenta" : "Acceder a Volu"}
+          <h2 className="font-display text-3xl font-semibold tracking-tight mb-2">
+            {resetMode
+              ? "Restablecer acceso"
+              : isRegistering
+                ? "Crear cuenta"
+                : "Acceder a Volu"}
           </h2>
-          <p className="text-zinc-500 text-sm">
-            {isRegistering
-              ? "Gestiona tu patrimonio con seguridad."
-              : "Ingresa tus credenciales."}
+          <p className="text-volu-muted text-sm">
+            {resetMode
+              ? "Te enviaremos un enlace a tu correo."
+              : isRegistering
+                ? "Empieza a clarificar tu dinero hoy."
+                : "Ingresa tus credenciales."}
           </p>
         </div>
 
-        <form onSubmit={handleAuth} className="space-y-4">
-          {isRegistering && (
-            <div className="grid grid-cols-2 gap-4 animate-fade-in-up">
-              <div className="group">
-                <label className="block text-xs font-medium text-zinc-500 mb-1.5 ml-1">
-                  Nombre
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-white transition" />
-                  <input
-                    type="text"
-                    required
-                    className="w-full bg-white/3 border border-white/10 text-white pl-10 pr-4 py-3 rounded-xl focus:bg-white/5 focus:border-white/20 focus:ring-0 outline-none transition placeholder-zinc-600 text-sm"
-                    placeholder="Alex"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="group">
-                <label className="block text-xs font-medium text-zinc-500 mb-1.5 ml-1">
-                  Apellido
-                </label>
-                <input
+        {resetMode ? (
+          <form onSubmit={handlePasswordReset} className="space-y-4">
+            <Input
+              label="Email"
+              icon={Mail}
+              type="email"
+              required
+              placeholder="nombre@ejemplo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Button type="submit" disabled={loading} className="w-full mt-2">
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              Enviar enlace
+            </Button>
+            <button
+              type="button"
+              onClick={() => setResetMode(false)}
+              className="w-full text-sm text-volu-muted hover:text-volu-ink mt-2"
+            >
+              Volver al login
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleAuth} className="space-y-4">
+            {isRegistering && (
+              <div className="grid grid-cols-2 gap-4 animate-fade-in-up">
+                <Input
+                  label="Nombre"
+                  icon={User}
                   type="text"
                   required
-                  className="w-full bg-white/3 border border-white/10 text-white px-4 py-3 rounded-xl focus:bg-white/5 focus:border-white/20 focus:ring-0 outline-none transition placeholder-zinc-600 text-sm"
+                  placeholder="Alex"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                />
+                <Input
+                  label="Apellido"
+                  type="text"
+                  required
                   placeholder="Morgan"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                 />
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="group">
-            <label className="block text-xs font-medium text-zinc-500 mb-1.5 ml-1">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-white transition" />
-              <input
-                type="email"
-                required
-                className="w-full bg-white/3 border border-white/10 text-white pl-10 pr-4 py-3 rounded-xl focus:bg-white/5 focus:border-white/20 focus:ring-0 outline-none transition placeholder-zinc-600 text-sm"
-                placeholder="nombre@ejemplo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
+            <Input
+              label="Email"
+              icon={Mail}
+              type="email"
+              required
+              placeholder="nombre@ejemplo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
 
-          <div className="group">
-            <label className="block text-xs font-medium text-zinc-500 mb-1.5 ml-1">
-              Contraseña
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-white transition" />
-              <input
-                type="password"
-                required
-                className="w-full bg-white/3 border border-white/10 text-white pl-10 pr-4 py-3 rounded-xl focus:bg-white/5 focus:border-white/20 focus:ring-0 outline-none transition placeholder-zinc-600 text-sm"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
+            <Input
+              label="Contraseña"
+              icon={Lock}
+              type="password"
+              required
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
 
-          {/* --- CHECKBOX RECORDAR USUARIO --- */}
-          {!isRegistering && (
-            <div className="flex items-center justify-between mt-2">
+            {!isRegistering && (
+              <div className="flex items-center justify-between mt-1">
+                <button
+                  type="button"
+                  onClick={() => setRememberMe(!rememberMe)}
+                  className="flex items-center gap-2 text-sm text-volu-muted hover:text-volu-ink transition"
+                >
+                  {rememberMe ? (
+                    <CheckSquare className="w-5 h-5 text-volu-emerald" />
+                  ) : (
+                    <Square className="w-5 h-5" />
+                  )}
+                  Recordar en este dispositivo
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setResetMode(true)}
+                  className="text-xs text-volu-muted hover:text-volu-emerald transition font-medium"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+            )}
+
+            <Button type="submit" disabled={loading} className="w-full mt-4">
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              {loading
+                ? "Procesando..."
+                : isRegistering
+                  ? "Crear cuenta"
+                  : "Ingresar"}
+            </Button>
+          </form>
+        )}
+
+        {!resetMode && (
+          <div className="mt-8 text-center text-sm border-t border-volu-border pt-6">
+            <p className="text-volu-muted">
+              {isRegistering ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}
               <button
-                type="button"
-                onClick={() => setRememberMe(!rememberMe)}
-                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition group cursor-pointer"
+                onClick={() => setIsRegistering(!isRegistering)}
+                className="ml-2 text-volu-emerald font-semibold hover:underline"
               >
-                {rememberMe ? (
-                  <CheckSquare className="w-5 h-5 text-emerald-500" />
-                ) : (
-                  <Square className="w-5 h-5 text-zinc-600 group-hover:text-zinc-400" />
-                )}
-                Recordar por 30 días
+                {isRegistering ? "Inicia sesión" : "Regístrate gratis"}
               </button>
-
-              <a
-                href="#"
-                className="text-xs text-zinc-500 hover:text-white transition"
-              >
-                ¿Olvidaste tu contraseña?
-              </a>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-white hover:bg-zinc-200 text-black py-3.5 rounded-xl font-medium transition disabled:opacity-50 mt-6 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading
-              ? "Procesando..."
-              : isRegistering
-                ? "Crear cuenta"
-                : "Ingresar"}
-          </button>
-        </form>
-
-        <div className="mt-8 text-center text-sm border-t border-white/5 pt-6">
-          <p className="text-zinc-500">
-            {isRegistering ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}
-            <button
-              onClick={() => setIsRegistering(!isRegistering)}
-              className="ml-2 text-white font-medium hover:underline transition"
-            >
-              {isRegistering ? "Inicia Sesión" : "Regístrate gratis"}
-            </button>
-          </p>
-        </div>
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
