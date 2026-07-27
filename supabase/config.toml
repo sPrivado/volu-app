@@ -7,3 +7,6 @@ enabled = true
 
 [functions.analyze-receipt]
 verify_jwt = true
+
+[functions.process-recurring]
+verify_jwt = false

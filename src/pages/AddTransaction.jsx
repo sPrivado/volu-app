@@ -11,6 +11,8 @@ import {
   Sparkles,
   DownloadCloud,
   RefreshCw,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 import PageShell from "../components/ui/PageShell";
@@ -26,6 +28,7 @@ const AddTransaction = () => {
   const notify = useNotification();
   const fileInputRef = useRef(null);
 
+  const [txType, setTxType] = useState("expense"); // expense | income
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
@@ -39,9 +42,25 @@ const AddTransaction = () => {
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("help-circle");
 
+  const filteredCategories = categories.filter((c) => {
+    const t = (c.type || "expense").toLowerCase();
+    return t === txType || (txType === "expense" && !c.type);
+  });
+
+  const suggestedForType = SUGGESTED_CATS.filter((c) => c.type === txType);
+
   useEffect(() => {
     fetchCategories();
   }, []);
+
+  useEffect(() => {
+    // Clear selection when switching gasto/ingreso if category doesn't match
+    if (!category) return;
+    const selected = categories.find((c) => c.id === category);
+    if (!selected) return;
+    const t = (selected.type || "expense").toLowerCase();
+    if (t !== txType) setCategory("");
+  }, [txType, category, categories]);
 
   const fetchCategories = async () => {
     const { data } = await supabase.from("categories").select("*");
@@ -57,15 +76,22 @@ const AddTransaction = () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      const defaults = SUGGESTED_CATS.slice(0, 8).map((c) => ({
-        user_id: user.id,
-        name: c.name,
-        type: c.type || "expense",
-        icon: c.iconKey,
-      }));
+      const defaults = SUGGESTED_CATS.filter((c) => c.type === txType)
+        .slice(0, 8)
+        .map((c) => ({
+          user_id: user.id,
+          name: c.name,
+          type: c.type || "expense",
+          icon: c.iconKey,
+        }));
+      if (defaults.length === 0) throw new Error("Sin sugerencias");
       const { error } = await supabase.from("categories").insert(defaults);
       if (error) throw error;
-      notify.success("Categorías cargadas");
+      notify.success(
+        txType === "income"
+          ? "Categorías de ingreso cargadas"
+          : "Categorías de gasto cargadas",
+      );
       fetchCategories();
     } catch {
       notify.error("No se pudieron cargar");
@@ -92,7 +118,7 @@ const AddTransaction = () => {
           {
             user_id: user.id,
             name: newCatName.trim(),
-            type: "expense",
+            type: txType,
             icon: newCatIcon,
           },
         ])
@@ -173,9 +199,14 @@ const AddTransaction = () => {
       if (data.total) setAmount(String(data.total));
       if (data.descripcion) setDescription(data.descripcion);
       if (data.fecha) setDate(data.fecha);
+      setTxType("expense");
       if (data.categoria_sugerida) {
-        const match = categories.find((c) =>
-          c.name.toLowerCase().includes(data.categoria_sugerida.toLowerCase()),
+        const match = categories.find(
+          (c) =>
+            (c.type || "expense").toLowerCase() === "expense" &&
+            c.name
+              .toLowerCase()
+              .includes(data.categoria_sugerida.toLowerCase()),
         );
         if (match) setCategory(match.id);
       }
@@ -192,6 +223,16 @@ const AddTransaction = () => {
     e.preventDefault();
     if (!amount || !category)
       return notify.error("Falta el monto o la categoría");
+
+    const selected = categories.find((c) => c.id === category);
+    if (
+      selected &&
+      (selected.type || "expense").toLowerCase() !== txType
+    ) {
+      return notify.error(
+        `Elige una categoría de ${txType === "income" ? "ingreso" : "gasto"}`,
+      );
+    }
 
     setLoading(true);
     try {
@@ -222,7 +263,11 @@ const AddTransaction = () => {
             last_processed_date: date,
           },
         ]);
-        notify.info("Se programó como pago mensual");
+        notify.info(
+          txType === "income"
+            ? "Se programó como ingreso mensual"
+            : "Se programó como pago mensual",
+        );
       }
 
       notify.success("¡Guardado!");
@@ -250,19 +295,48 @@ const AddTransaction = () => {
         </div>
 
         <div className="bg-volu-surface border border-volu-border rounded-[28px] p-6 shadow-[var(--volu-shadow)]">
+          <div className="mb-6 grid grid-cols-2 gap-2 p-1 bg-volu-paper rounded-2xl border border-volu-border">
+            <button
+              type="button"
+              onClick={() => setTxType("expense")}
+              className={`flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition ${
+                txType === "expense"
+                  ? "bg-volu-surface text-volu-rose shadow-sm border border-rose-100"
+                  : "text-volu-muted hover:text-volu-ink"
+              }`}
+            >
+              <TrendingDown className="w-4 h-4" />
+              Gasto
+            </button>
+            <button
+              type="button"
+              onClick={() => setTxType("income")}
+              className={`flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition ${
+                txType === "income"
+                  ? "bg-volu-surface text-volu-emerald shadow-sm border border-volu-emerald/20"
+                  : "text-volu-muted hover:text-volu-ink"
+              }`}
+            >
+              <TrendingUp className="w-4 h-4" />
+              Ingreso
+            </button>
+          </div>
+
           <div className="mb-8">
             <label className="text-xs text-volu-muted font-bold uppercase tracking-widest ml-1 mb-2 block">
               Monto
             </label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-volu-muted text-2xl">
-                $
+              <span
+                className={`absolute left-4 top-1/2 -translate-y-1/2 text-2xl ${txType === "income" ? "text-volu-emerald" : "text-volu-rose"}`}
+              >
+                {txType === "income" ? "+" : "−"}
               </span>
               <input
                 type="number"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full bg-volu-paper border border-volu-border rounded-2xl py-6 pl-10 pr-6 text-4xl font-mono text-volu-ink outline-none focus:border-volu-emerald transition"
+                className="w-full bg-volu-paper border border-volu-border rounded-2xl py-6 pl-12 pr-6 text-4xl font-mono text-volu-ink outline-none focus:border-volu-emerald transition"
                 placeholder="0"
                 autoFocus
               />
@@ -272,7 +346,7 @@ const AddTransaction = () => {
           <div className="mb-6">
             <div className="flex justify-between items-center mb-2 ml-1">
               <label className="text-xs text-volu-muted font-bold uppercase tracking-widest">
-                Categoría
+                Categoría de {txType === "income" ? "ingreso" : "gasto"}
               </label>
               <button
                 type="button"
@@ -284,7 +358,7 @@ const AddTransaction = () => {
             </div>
 
             <div className="grid grid-cols-3 gap-2">
-              {categories.map((cat) => (
+              {filteredCategories.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
@@ -298,10 +372,12 @@ const AddTransaction = () => {
                 </button>
               ))}
 
-              {categories.length === 0 && (
+              {filteredCategories.length === 0 && (
                 <div className="col-span-3 py-6 px-4 border border-dashed border-volu-border rounded-2xl bg-volu-paper flex flex-col items-center gap-3">
-                  <p className="text-xs text-volu-muted">
-                    ¿Sin ideas? Carga las básicas.
+                  <p className="text-xs text-volu-muted text-center">
+                    No hay categorías de{" "}
+                    {txType === "income" ? "ingreso" : "gasto"}. Carga las
+                    básicas.
                   </p>
                   <Button
                     size="sm"
@@ -330,7 +406,11 @@ const AddTransaction = () => {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full bg-volu-paper border border-volu-border rounded-xl p-4 text-sm outline-none focus:border-volu-emerald"
-                placeholder="¿En qué gastaste?"
+                placeholder={
+                  txType === "income"
+                    ? "¿De dónde viene este ingreso?"
+                    : "¿En qué gastaste?"
+                }
               />
             </div>
 
@@ -366,35 +446,37 @@ const AddTransaction = () => {
               ) : (
                 <Check className="w-5 h-5" />
               )}
-              Guardar movimiento
+              Guardar {txType === "income" ? "ingreso" : "gasto"}
             </Button>
 
-            <div>
-              <input
-                type="file"
-                ref={fileInputRef}
-                accept="image/*"
-                className="hidden"
-                onChange={handleImageUpload}
-              />
-              <Button
-                variant="secondary"
-                className="w-full py-4"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={analyzing}
-              >
-                {analyzing ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Analizando...
-                  </>
-                ) : (
-                  <>
-                    <Camera className="w-5 h-5" /> Escanear con IA
-                  </>
-                )}
-              </Button>
-            </div>
+            {txType === "expense" && (
+              <div>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleImageUpload}
+                />
+                <Button
+                  variant="secondary"
+                  className="w-full py-4"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={analyzing}
+                >
+                  {analyzing ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Analizando...
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="w-5 h-5" /> Escanear con IA
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -403,7 +485,9 @@ const AddTransaction = () => {
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm animate-fade-in">
           <div className="bg-volu-surface border border-volu-border rounded-3xl p-6 w-full max-w-sm shadow-[var(--volu-shadow)] max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold">Nueva categoría</h3>
+              <h3 className="text-lg font-bold">
+                Nueva categoría de {txType === "income" ? "ingreso" : "gasto"}
+              </h3>
               <button
                 onClick={() => setShowCatModal(false)}
                 className="p-2 bg-volu-paper rounded-full hover:bg-volu-emerald-soft"
@@ -435,7 +519,7 @@ const AddTransaction = () => {
                   </label>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {SUGGESTED_CATS.map((sug) => (
+                  {suggestedForType.map((sug) => (
                     <button
                       key={sug.name}
                       type="button"

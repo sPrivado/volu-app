@@ -102,4 +102,33 @@ Repeat for `categories`, `budgets`, `goals`, `recurring_transactions`.
 supabase secrets set GEMINI_API_KEY=your_key
 ```
 
-Never put Gemini keys in `VITE_*` client env vars.
+## Current policy audit (2026-07)
+
+Verified live policies:
+
+| Table | Coverage | Notes |
+|-------|----------|--------|
+| `transactions` | SELECT/INSERT/UPDATE/DELETE | Duplicate policies exist; safe but noisy |
+| `categories` | SELECT/INSERT/DELETE | **Was missing UPDATE** — add below |
+| `budgets` | ALL (`auth.uid() = user_id`) | OK |
+| `goals` | ALL (`auth.uid() = user_id`) | OK |
+| `recurring_transactions` | ALL (`auth.uid() = user_id`) | OK |
+
+### Fix: categories UPDATE
+
+```sql
+create policy "Usuarios editan sus categorias"
+  on public.categories for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+```
+
+### Optional cleanup (transactions duplicates)
+
+```sql
+drop policy if exists "Usuarios borran sus movimientos" on public.transactions;
+drop policy if exists "Usuarios insertan sus movimientos" on public.transactions;
+drop policy if exists "Usuarios ven sus propios movimientos" on public.transactions;
+```
+
+Keep one policy per command (`Usuarios … sus transacciones` / `movimientos` — whichever names you prefer).

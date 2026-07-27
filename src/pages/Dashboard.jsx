@@ -136,8 +136,11 @@ const Dashboard = () => {
         const recurring = await checkAndProcessRecurring();
         if (recurring.processed > 0) {
           notify.info(
-            `${recurring.processed} pago(s) recurrente(s) registrados`,
+            `${recurring.processed} movimiento(s) recurrente(s) registrados`,
           );
+        }
+        if (recurring.error) {
+          console.warn("Recurrentes:", recurring.error);
         }
 
         const { data: cats } = await supabase.from("categories").select("*");

@@ -12,6 +12,7 @@ dist
 .env
 .DS_Store
 *.local
+.cron-secret.local
 
 # Supabase CLI local link cache
 supabase/.temp
@@ -26,3 +27,4 @@ supabase/.temp
 *.njsproj
 *.sln
 *.sw?
+.vercel
