@@ -4,17 +4,18 @@
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
 
-  --volu-ink: #0c1f17;
-  --volu-paper: #f4f7f5;
-  --volu-surface: #ffffff;
-  --volu-emerald: #059669;
-  --volu-emerald-soft: #d1fae5;
-  --volu-muted: #5b6b63;
-  --volu-border: rgba(12, 31, 23, 0.1);
-  --volu-rose: #e11d48;
+  /* Softer palette — less glare, calmer contrast */
+  --volu-ink: #1c2b24;
+  --volu-paper: #e8ece9;
+  --volu-surface: #f7f8f7;
+  --volu-emerald: #0f766e;
+  --volu-emerald-soft: #d8e6e2;
+  --volu-muted: #6a7871;
+  --volu-border: rgba(28, 43, 36, 0.09);
+  --volu-rose: #b91c4a;
   --volu-radius: 1rem;
   --volu-radius-lg: 1.5rem;
-  --volu-shadow: 0 12px 40px rgba(12, 31, 23, 0.08);
+  --volu-shadow: 0 8px 28px rgba(28, 43, 36, 0.06);
 
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -44,8 +45,44 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+/* Shared landing content column — keeps every section on the same left/right edge */
+.landing-shell {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 72rem; /* max-w-6xl */
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+}
+
+@media (min-width: 768px) {
+  .landing-shell {
+    padding-top: 5rem;
+    padding-bottom: 5rem;
+  }
+}
+
+.landing-header {
+  max-width: 36rem; /* max-w-xl-ish / 2xl feel */
+  margin-bottom: 2.5rem;
+}
+
+@media (min-width: 768px) {
+  .landing-header {
+    margin-bottom: 3.5rem;
+  }
+}
+
 ::selection {
-  background-color: rgba(5, 150, 105, 0.25);
+  background-color: rgba(15, 118, 110, 0.2);
   color: var(--volu-ink);
 }
 
@@ -59,6 +96,159 @@ body {
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@keyframes heroBrandIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+    letter-spacing: 0.04em;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    letter-spacing: -0.02em;
+  }
+}
+
+@keyframes heroLineIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroOrbDrift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  40% {
+    transform: translate(4%, -3%) scale(1.06);
+  }
+  70% {
+    transform: translate(-3%, 4%) scale(0.96);
+  }
+}
+
+@keyframes heroOrbDriftAlt {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-5%, 5%) scale(1.08);
+  }
+}
+
+@keyframes heroSheen {
+  0% {
+    opacity: 0.35;
+    transform: translateX(-30%) rotate(12deg);
+  }
+  50% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0.35;
+    transform: translateX(30%) rotate(12deg);
+  }
+}
+
+@keyframes heroVisualIn {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-hero-brand {
+  animation: heroBrandIn 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-hero-line {
+  opacity: 0;
+  animation: heroLineIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-hero-visual {
+  opacity: 0;
+  animation: heroVisualIn 1s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards;
+}
+
+.animate-hero-orb {
+  animation: heroOrbDrift 14s ease-in-out infinite;
+}
+
+.animate-hero-orb-alt {
+  animation: heroOrbDriftAlt 18s ease-in-out infinite;
+}
+
+.animate-hero-sheen {
+  animation: heroSheen 10s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-brand,
+  .animate-hero-line,
+  .animate-hero-visual,
+  .animate-hero-orb,
+  .animate-hero-orb-alt,
+  .animate-hero-sheen {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@keyframes mockRise {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatSoft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes glowPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes drawTrend {
+  from {
+    stroke-dashoffset: 480;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes fadeInUp {
@@ -92,17 +282,6 @@ body {
   }
 }
 
-@keyframes mockRise {
-  from {
-    opacity: 0;
-    transform: translateY(40px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 .animate-fade-in-up {
   animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -116,17 +295,50 @@ body {
 }
 
 .animate-mock-rise {
-  animation: mockRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  animation: mockRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-float {
+  animation: floatSoft 7s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glowPulse 8s ease-in-out infinite;
+}
+
+.animate-draw-trend {
+  stroke-dasharray: 480;
+  animation: drawTrend 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
 }
 
 .animate-stagger-1 {
-  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
 }
 .animate-stagger-2 {
-  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
 }
 .animate-stagger-3 {
-  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+.animate-stagger-4 {
+  animation: fadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-glow-pulse,
+  .animate-draw-trend,
+  .animate-mock-rise,
+  .animate-stagger-1,
+  .animate-stagger-2,
+  .animate-stagger-3,
+  .animate-stagger-4,
+  .animate-fade-in-up,
+  .animate-fade-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 .pb-safe {

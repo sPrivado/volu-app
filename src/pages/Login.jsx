@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../services/supabase";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
   Loader2,
@@ -20,6 +20,8 @@ const REMEMBER_KEY = "volu_remember_me";
 const Login = () => {
   const navigate = useNavigate();
   const notify = useNotification();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,9 +32,21 @@ const Login = () => {
     return saved === null ? true : saved === "true";
   });
   const [loading, setLoading] = useState(false);
-  const [isRegistering, setIsRegistering] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(() => {
+    if (location.pathname === "/register") return true;
+    const mode = searchParams.get("mode") || searchParams.get("register");
+    return mode === "register" || mode === "1" || mode === "true";
+  });
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resetMode, setResetMode] = useState(false);
+
+  const switchMode = (registering) => {
+    setIsRegistering(registering);
+    setResetMode(false);
+    navigate(registering ? "/login?mode=register" : "/login", {
+      replace: true,
+    });
+  };
 
   const configureSessionStorage = (persist) => {
     localStorage.setItem(REMEMBER_KEY, String(persist));
@@ -287,7 +301,7 @@ const Login = () => {
             <p className="text-volu-muted">
               {isRegistering ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}
               <button
-                onClick={() => setIsRegistering(!isRegistering)}
+                onClick={() => switchMode(!isRegistering)}
                 className="ml-2 text-volu-emerald font-semibold hover:underline"
               >
                 {isRegistering ? "Inicia sesión" : "Regístrate gratis"}

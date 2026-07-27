@@ -1,6 +1,6 @@
 const variants = {
   primary:
-    "bg-volu-emerald text-white hover:bg-emerald-700 shadow-sm border border-transparent",
+    "bg-volu-emerald text-white hover:bg-teal-800 shadow-sm border border-transparent",
   secondary:
     "bg-volu-surface text-volu-ink border border-volu-border hover:bg-volu-emerald-soft",
   ghost: "bg-transparent text-volu-muted hover:text-volu-ink hover:bg-black/5",

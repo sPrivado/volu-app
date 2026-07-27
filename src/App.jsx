@@ -17,6 +17,7 @@ function App() {
 
       {/* 2. Login sigue igual */}
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Login />} />
 
       {/* 3. Rutas PROTEGIDAS (Ahora Dashboard tiene su propia URL) */}
       <Route

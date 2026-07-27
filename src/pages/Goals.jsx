@@ -244,7 +244,7 @@ const Goals = () => {
                   <div
                     className="w-40 h-40 rounded-full flex items-center justify-center relative z-10"
                     style={{
-                      background: `conic-gradient(${isCompleted ? "#059669" : "#6366f1"} ${progress}%, var(--color-volu-border, #e5e7eb) 0)`,
+                      background: `conic-gradient(${isCompleted ? "#0f766e" : "#6366f1"} ${progress}%, var(--color-volu-border, #e5e7eb) 0)`,
                     }}
                   >
                     <div className="w-36 h-36 bg-volu-surface rounded-full flex flex-col items-center justify-center relative z-10 border border-volu-border">

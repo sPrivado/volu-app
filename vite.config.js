@@ -19,8 +19,8 @@ export default defineConfig({
         name: "Volu. Finanzas",
         short_name: "Volu.",
         description: "Control inteligente de gastos personales",
-        theme_color: "#f4f7f5",
-        background_color: "#f4f7f5",
+        theme_color: "#e8ece9",
+        background_color: "#e8ece9",
         display: "standalone",
         start_url: "/",
         icons: [
