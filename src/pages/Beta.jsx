@@ -10,6 +10,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import Button from "../components/ui/Button";
+import { LaptopFrame } from "../components/LandingProductShowcase";
 import { SUPPORT_EMAIL, feedbackMailto } from "../lib/support";
 
 const STEPS = [
@@ -110,8 +111,11 @@ function StepRow({ step, index, isLast }) {
 
 export default function Beta() {
   return (
-    <div className="relative min-h-dvh overflow-x-hidden bg-volu-paper text-volu-ink">
-      <div className="pointer-events-none absolute inset-0" aria-hidden>
+    <div className="relative min-h-dvh bg-volu-paper text-volu-ink">
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden
+      >
         <div className="absolute -top-24 left-1/2 h-[28rem] w-[42rem] -translate-x-1/2 rounded-full bg-volu-emerald/[0.12] blur-3xl" />
         <div className="absolute bottom-0 right-0 h-72 w-72 translate-x-1/4 translate-y-1/4 rounded-full bg-volu-emerald-soft/80 blur-3xl" />
         <div
@@ -142,33 +146,45 @@ export default function Beta() {
             </Link>
           </div>
 
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-volu-emerald mb-3">
-            Soft launch
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.1] max-w-xl mb-4">
-            Guía de la beta
-          </h1>
-          <p className="text-base sm:text-lg text-volu-muted max-w-xl leading-relaxed mb-8">
-            Cinco pasos para probar Volu y decirnos qué duele. Soporte:{" "}
-            <a
-              className="text-volu-emerald font-semibold underline-offset-2 hover:underline"
-              href={`mailto:${SUPPORT_EMAIL}`}
-            >
-              {SUPPORT_EMAIL}
-            </a>
-          </p>
+          <div className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-8 lg:gap-12 items-center">
+            <div className="max-w-lg">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-volu-emerald mb-3">
+                Soft launch
+              </p>
+              <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.1] mb-4">
+                Guía de la beta
+              </h1>
+              <p className="text-base sm:text-lg text-volu-muted leading-relaxed mb-8">
+                Cinco pasos para probar Volu y decirnos qué duele. Soporte:{" "}
+                <a
+                  className="text-volu-emerald font-semibold underline-offset-2 hover:underline"
+                  href={`mailto:${SUPPORT_EMAIL}`}
+                >
+                  {SUPPORT_EMAIL}
+                </a>
+              </p>
 
-          <div className="flex flex-wrap gap-3">
-            <Link to="/login?mode=register">
-              <Button size="lg">
-                Crear cuenta <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-            <a href={feedbackMailto()}>
-              <Button size="lg" variant="secondary">
-                Enviar feedback
-              </Button>
-            </a>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/login?mode=register">
+                  <Button size="lg">
+                    Crear cuenta <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <a href={feedbackMailto()}>
+                  <Button size="lg" variant="secondary">
+                    Enviar feedback
+                  </Button>
+                </a>
+              </div>
+            </div>
+
+            <div
+              className="hidden md:block w-full max-w-sm lg:max-w-[26rem] justify-self-end self-center animate-fade-in"
+              style={{ animationDelay: "120ms" }}
+              aria-hidden
+            >
+              <LaptopFrame />
+            </div>
           </div>
         </header>
 

@@ -92,7 +92,7 @@ const Landing = () => {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-volu-paper text-volu-ink overflow-x-hidden">
+    <div className="relative min-h-screen flex flex-col bg-volu-paper text-volu-ink">
       <ParticlesBackground />
 
       <nav className="absolute top-0 left-0 right-0 z-20">

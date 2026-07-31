@@ -320,6 +320,8 @@ function PhoneFrame({ className = "", size = "md" }) {
   );
 }
 
+export { LaptopFrame, PhoneFrame };
+
 export default function LandingProductShowcase() {
   const [device, setDevice] = useState("both");
 

@@ -34,19 +34,21 @@
   --font-family-sans: var(--font-sans);
 }
 
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   background-color: var(--volu-paper);
   color: var(--volu-ink);
   font-family: var(--font-sans);
   overscroll-behavior-y: none;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-}
-
-html {
-  scroll-behavior: smooth;
 }
 
 /* Shared landing content column — keeps every section on the same left/right edge */
