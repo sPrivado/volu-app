@@ -1,14 +1,17 @@
 /**
- * Capacitor camera bridge (Phase D).
- * On web returns null — caller falls back to <input type="file">.
+ * Capacitor camera bridge (native apps only).
+ * On web PWA this always returns null — use <input capture> instead.
  */
 export async function takeReceiptPhoto() {
   try {
-    const { Capacitor } = await import("@capacitor/core");
-    if (!Capacitor?.isNativePlatform?.()) return null;
-    const { Camera, CameraResultType, CameraSource } = await import(
-      "@capacitor/camera"
+    const cap = typeof window !== "undefined" ? window.Capacitor : null;
+    if (!cap?.isNativePlatform?.()) return null;
+
+    // Optional native dependency — ignored by the web bundler.
+    const cameraMod = await import(
+      /* @vite-ignore */ "@capacitor/camera"
     );
+    const { Camera, CameraResultType, CameraSource } = cameraMod;
     const photo = await Camera.getPhoto({
       quality: 80,
       resultType: CameraResultType.DataUrl,
