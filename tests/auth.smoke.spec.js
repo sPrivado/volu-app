@@ -18,7 +18,10 @@ test.describe("smoke autenticado", () => {
     await page.getByLabel(/^Contraseña$/i).fill(password);
     await page.getByRole("button", { name: /^Ingresar$/i }).click();
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
-    await expect(page.getByText(/Resumen/i).first()).toBeVisible({ timeout: 15_000 });
+    // Espera a que termine el bootstrap (spinner); "Resumen" puede no estar en viewport móvil.
+    await expect(page.getByRole("button", { name: /CSV del mes/i })).toBeVisible({
+      timeout: 30_000,
+    });
   });
 
   test("dashboard muestra resumen tras login", async ({ page }) => {
