@@ -13,6 +13,7 @@ import {
   RefreshCw,
   TrendingDown,
   TrendingUp,
+  ImageIcon,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 import PageShell from "../components/ui/PageShell";
@@ -23,11 +24,13 @@ import {
   SUGGESTED_CATS,
 } from "../lib/categoryIcons";
 import { sortCategoriesByUsage } from "../lib/categoryUsage";
+import { takeReceiptPhoto } from "../lib/nativeCamera";
 
 const AddTransaction = () => {
   const navigate = useNavigate();
   const notify = useNotification();
-  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
 
   const [txType, setTxType] = useState("expense"); // expense | income
   const [amount, setAmount] = useState("");
@@ -42,6 +45,7 @@ const AddTransaction = () => {
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingDefaults, setLoadingDefaults] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
+  const [showScanSource, setShowScanSource] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("help-circle");
 
@@ -154,40 +158,16 @@ const AddTransaction = () => {
     }
   };
 
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-    if (!allowed.includes((file.type || "").toLowerCase())) {
-      notify.error("Formato no soportado. Usa JPG, PNG o WebP.");
-      e.target.value = "";
-      return;
-    }
-
+  const analyzeReceipt = async (base64Data, mimeType) => {
     setAnalyzing(true);
     try {
-      const base64Data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const result = reader.result;
-          if (typeof result !== "string") {
-            reject(new Error("No se pudo leer la imagen"));
-            return;
-          }
-          resolve(result.split(",")[1]);
-        };
-        reader.onerror = () => reject(new Error("Error leyendo archivo"));
-        reader.readAsDataURL(file);
-      });
-
       const {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) throw new Error("Sesión requerida");
 
       const { data, error } = await supabase.functions.invoke("analyze-receipt", {
-        body: { imageBase64: base64Data, mimeType: file.type },
+        body: { imageBase64: base64Data, mimeType },
       });
 
       if (error) {
@@ -246,8 +226,52 @@ const AddTransaction = () => {
       notify.error(error.message || "No pude leer la imagen. Intenta otra vez.");
     } finally {
       setAnalyzing(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+      if (galleryInputRef.current) galleryInputRef.current.value = "";
     }
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    const mime = (file.type || "").toLowerCase();
+    if (mime && !allowed.includes(mime) && !mime.startsWith("image/")) {
+      notify.error("Formato no soportado. Usa JPG, PNG o WebP.");
+      e.target.value = "";
+      return;
+    }
+
+    try {
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result;
+          if (typeof result !== "string") {
+            reject(new Error("No se pudo leer la imagen"));
+            return;
+          }
+          resolve(result.split(",")[1]);
+        };
+        reader.onerror = () => reject(new Error("Error leyendo archivo"));
+        reader.readAsDataURL(file);
+      });
+      await analyzeReceipt(base64Data, mime || "image/jpeg");
+    } catch (error) {
+      notify.error(error.message || "No pude leer la imagen. Intenta otra vez.");
+      e.target.value = "";
+    }
+  };
+
+  const openScanPicker = async () => {
+    if (analyzing) return;
+    const native = await takeReceiptPhoto();
+    if (native?.base64) {
+      await analyzeReceipt(native.base64, native.mimeType || "image/jpeg");
+      return;
+    }
+    setShowScanSource(true);
   };
 
   const handleSubmit = async (e) => {
@@ -511,7 +535,15 @@ const AddTransaction = () => {
               <div>
                 <input
                   type="file"
-                  ref={fileInputRef}
+                  ref={cameraInputRef}
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleImageUpload}
+                />
+                <input
+                  type="file"
+                  ref={galleryInputRef}
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   onChange={handleImageUpload}
@@ -519,7 +551,7 @@ const AddTransaction = () => {
                 <Button
                   variant="secondary"
                   className="w-full py-4"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={openScanPicker}
                   disabled={analyzing}
                 >
                   {analyzing ? (
@@ -538,6 +570,55 @@ const AddTransaction = () => {
           </div>
         </div>
       </div>
+
+      {showScanSource && (
+        <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm">
+          <div
+            className="bg-volu-surface border border-volu-border rounded-3xl p-5 w-full max-w-sm shadow-[var(--volu-shadow)]"
+            role="dialog"
+            aria-labelledby="scan-source-title"
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h3 id="scan-source-title" className="font-display text-lg font-semibold">
+                Escanear recibo
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowScanSource(false)}
+                className="p-2 rounded-full hover:bg-volu-paper min-h-11 min-w-11 inline-flex items-center justify-center"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-volu-muted mb-4">
+              Elige de dónde sacar la foto del ticket.
+            </p>
+            <div className="flex flex-col gap-2">
+              <Button
+                className="w-full !min-h-12"
+                onClick={() => {
+                  // Must click input in the same user gesture (iOS/Android).
+                  cameraInputRef.current?.click();
+                  setShowScanSource(false);
+                }}
+              >
+                <Camera className="w-5 h-5" /> Tomar foto
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full !min-h-12"
+                onClick={() => {
+                  galleryInputRef.current?.click();
+                  setShowScanSource(false);
+                }}
+              >
+                <ImageIcon className="w-5 h-5" /> Elegir de galería
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showCatModal && (
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm animate-fade-in">
