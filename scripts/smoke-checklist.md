@@ -3,11 +3,14 @@
 ## Smoke automatizado (antes de cada deploy)
 
 ```bash
-npm run test:smoke          # build + Playwright
+npm run test:smoke          # build + Playwright (público + auth si hay creds)
 npm run deploy:prod         # test:smoke && vercel --prod
 ```
 
 Cubre landing, login/reset, registro, FAQ, privacidad, términos y correo de soporte.
+
+**Auth (opcional local):** copia `.env.e2e.example` → `.env.e2e` con una cuenta confirmada.
+Sin esas vars, los tests autenticados se saltan; los públicos siempre corren.
 
 CI (GitHub Actions) también corre `npm run test:e2e` tras el build.
 

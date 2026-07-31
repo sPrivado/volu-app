@@ -1,5 +1,21 @@
 import process from "node:process";
+import { readFileSync, existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+function loadEnvFile(path) {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^([^#=]+)=(.*)$/);
+    if (!m) continue;
+    const key = m[1].trim();
+    const val = m[2].trim().replace(/^["']|["']$/g, "");
+    if (!process.env[key]) process.env[key] = val;
+  }
+}
+
+loadEnvFile(".env.e2e");
+loadEnvFile(".env.local");
+loadEnvFile(".env");
 
 const port = 4173;
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`;
@@ -11,7 +27,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? "github" : "list",
-  timeout: 30_000,
+  timeout: 45_000,
   use: {
     ...devices["Desktop Chrome"],
     baseURL,

@@ -13,6 +13,7 @@ dist
 .DS_Store
 *.local
 .cron-secret.local
+.env.e2e
 
 # Supabase CLI local link cache
 supabase/.temp
