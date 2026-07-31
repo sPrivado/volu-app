@@ -212,15 +212,15 @@ function DashboardUI({ variant }) {
           {KPIS.map((kpi) => (
             <div
               key={kpi.label}
-              className="bg-white border border-volu-border rounded-lg px-2 py-1.5"
+              className="bg-white border border-volu-border rounded-lg px-1.5 sm:px-2 py-1.5 min-w-0 overflow-hidden"
             >
-              <p className="text-[8px] font-semibold text-volu-ink/50 mb-0.5">
+              <p className="text-[8px] font-semibold text-volu-ink/50 mb-0.5 truncate">
                 {kpi.label}
               </p>
               <p
-                className={`font-display text-[12px] sm:text-[13px] font-semibold tabular-nums leading-none ${kpi.tone}`}
+                className={`font-display text-[11px] sm:text-xs font-semibold tabular-nums leading-tight truncate ${kpi.tone}`}
               >
-                {kpi.full}
+                {kpi.value}
               </p>
             </div>
           ))}
