@@ -1,0 +1,16 @@
+---
+description: Run smoke tests before every production deploy
+alwaysApply: true
+---
+
+# Pre-deploy tests (Volu)
+
+Before any production deploy (`vercel --prod`, promote, or equivalent):
+
+1. Run `npm run test:smoke` and wait for exit code 0.
+2. Only then deploy.
+3. If tests fail, fix the failure and re-run tests — do not deploy a red suite.
+
+Initial smoke covers public routes: landing, login/recovery, privacy, terms, FAQ, support email.
+
+Do not skip this gate unless the user explicitly says to deploy without tests.

@@ -1,5 +1,16 @@
 # Smoke checklist (lanzamiento web)
 
+## Smoke automatizado (antes de cada deploy)
+
+```bash
+npm run test:smoke          # build + Playwright
+npm run deploy:prod         # test:smoke && vercel --prod
+```
+
+Cubre landing, login/reset, registro, FAQ, privacidad, términos y correo de soporte.
+
+CI (GitHub Actions) también corre `npm run test:e2e` tras el build.
+
 ## Ops Auth (hacer en Dashboard antes de anunciar)
 
 Proyecto: `arindbesqsbciavqdqqu` (Volu)
