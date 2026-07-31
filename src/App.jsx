@@ -1,65 +1,93 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import Landing from "./pages/Landing";
-import Budgets from "./pages/Budgets";
-import Goals from "./pages/Goals";
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
-import Categories from "./pages/Categories";
-import AddTransaction from "./pages/AddTransaction";
 import NotFound from "./pages/NotFound";
+import Privacy from "./pages/Privacy";
+import Terms from "./pages/Terms";
+import Faq from "./pages/Faq";
 import ProtectedRoute from "./components/ProtectedRoute";
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Categories = lazy(() => import("./pages/Categories"));
+const AddTransaction = lazy(() => import("./pages/AddTransaction"));
+const Budgets = lazy(() => import("./pages/Budgets"));
+const Goals = lazy(() => import("./pages/Goals"));
+const Recurring = lazy(() => import("./pages/Recurring"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-dvh flex items-center justify-center bg-volu-paper">
+      <Loader2 className="w-8 h-8 animate-spin text-volu-emerald" />
+    </div>
+  );
+}
+
+function Guard({ children }) {
+  return (
+    <ProtectedRoute>
+      <Suspense fallback={<PageLoader />}>{children}</Suspense>
+    </ProtectedRoute>
+  );
+}
 
 function App() {
   return (
     <Routes>
-      {/* 1. La ruta raíz ahora es PÚBLICA (Landing) */}
       <Route path="/" element={<Landing />} />
-
-      {/* 2. Login sigue igual */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Login />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/faq" element={<Faq />} />
 
-      {/* 3. Rutas PROTEGIDAS (Ahora Dashboard tiene su propia URL) */}
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute>
+          <Guard>
             <Dashboard />
-          </ProtectedRoute>
+          </Guard>
         }
       />
-
       <Route
         path="/categories"
         element={
-          <ProtectedRoute>
+          <Guard>
             <Categories />
-          </ProtectedRoute>
+          </Guard>
         }
       />
-
       <Route
         path="/add"
         element={
-          <ProtectedRoute>
+          <Guard>
             <AddTransaction />
-          </ProtectedRoute>
+          </Guard>
         }
       />
       <Route
         path="/budgets"
         element={
-          <ProtectedRoute>
+          <Guard>
             <Budgets />
-          </ProtectedRoute>
+          </Guard>
         }
       />
       <Route
         path="/goals"
         element={
-          <ProtectedRoute>
+          <Guard>
             <Goals />
-          </ProtectedRoute>
+          </Guard>
+        }
+      />
+      <Route
+        path="/recurring"
+        element={
+          <Guard>
+            <Recurring />
+          </Guard>
         }
       />
 

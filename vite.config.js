@@ -22,7 +22,7 @@ export default defineConfig({
         theme_color: "#e8ece9",
         background_color: "#e8ece9",
         display: "standalone",
-        start_url: "/",
+        start_url: "/dashboard",
         icons: [
           {
             src: "android-chrome-192x192.png",

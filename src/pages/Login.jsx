@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../services/supabase";
 import { useNavigate, Link, useSearchParams, useLocation } from "react-router-dom";
 import {
@@ -39,6 +39,21 @@ const Login = () => {
   });
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resetMode, setResetMode] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRecoveryMode(true);
+        setResetMode(false);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   const switchMode = (registering) => {
     setIsRegistering(registering);
@@ -65,7 +80,7 @@ const Login = () => {
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: `${window.location.origin}/login?recovery=1`,
       });
       if (error) throw error;
       notify.success("Te enviamos un enlace para restablecer la contraseña");
@@ -77,19 +92,52 @@ const Login = () => {
     }
   };
 
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      return notify.error("La contraseña debe tener al menos 6 caracteres");
+    }
+    if (newPassword !== confirmPassword) {
+      return notify.error("Las contraseñas no coinciden");
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (error) throw error;
+      notify.success("Contraseña actualizada");
+      setRecoveryMode(false);
+      setNewPassword("");
+      setConfirmPassword("");
+      navigate("/dashboard");
+    } catch (error) {
+      notify.error(error.message || "No se pudo actualizar la contraseña");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAuth = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
       if (isRegistering) {
+        const fullName = [firstName, lastName]
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(" ");
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             data: {
-              first_name: firstName,
-              last_name: lastName,
+              first_name: firstName.trim(),
+              last_name: lastName.trim(),
+              full_name: fullName,
+              display_name: fullName,
             },
           },
         });
@@ -178,28 +226,60 @@ const Login = () => {
             className="w-12 h-12 mx-auto mb-5 rounded-2xl"
           />
           <h2 className="font-display text-3xl font-semibold tracking-tight mb-2">
-            {resetMode
-              ? "Restablecer acceso"
-              : isRegistering
-                ? "Crear cuenta"
-                : "Acceder a Volu"}
+            {recoveryMode
+              ? "Nueva contraseña"
+              : resetMode
+                ? "Restablecer acceso"
+                : isRegistering
+                  ? "Crear cuenta"
+                  : "Acceder a Volu"}
           </h2>
           <p className="text-volu-muted text-sm">
-            {resetMode
-              ? "Te enviaremos un enlace a tu correo."
-              : isRegistering
-                ? "Empieza a clarificar tu dinero hoy."
-                : "Ingresa tus credenciales."}
+            {recoveryMode
+              ? "Elige una contraseña nueva para tu cuenta."
+              : resetMode
+                ? "Te enviaremos un enlace a tu correo."
+                : isRegistering
+                  ? "Empieza a clarificar tu dinero hoy."
+                  : "Ingresa tus credenciales."}
           </p>
         </div>
 
-        {resetMode ? (
+        {recoveryMode ? (
+          <form onSubmit={handleUpdatePassword} className="space-y-4">
+            <Input
+              label="Nueva contraseña"
+              icon={Lock}
+              type="password"
+              required
+              autoComplete="new-password"
+              placeholder="••••••••"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <Input
+              label="Confirmar contraseña"
+              icon={Lock}
+              type="password"
+              required
+              autoComplete="new-password"
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+            <Button type="submit" disabled={loading} className="w-full mt-2">
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              Guardar contraseña
+            </Button>
+          </form>
+        ) : resetMode ? (
           <form onSubmit={handlePasswordReset} className="space-y-4">
             <Input
               label="Email"
               icon={Mail}
               type="email"
               required
+              autoComplete="email"
               placeholder="nombre@ejemplo.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -225,6 +305,7 @@ const Login = () => {
                   icon={User}
                   type="text"
                   required
+                  autoComplete="given-name"
                   placeholder="Alex"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
@@ -233,6 +314,7 @@ const Login = () => {
                   label="Apellido"
                   type="text"
                   required
+                  autoComplete="family-name"
                   placeholder="Morgan"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
@@ -245,6 +327,7 @@ const Login = () => {
               icon={Mail}
               type="email"
               required
+              autoComplete="email"
               placeholder="nombre@ejemplo.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -255,10 +338,25 @@ const Login = () => {
               icon={Lock}
               type="password"
               required
+              autoComplete={isRegistering ? "new-password" : "current-password"}
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+
+            {isRegistering && (
+              <p className="text-[11px] text-volu-muted leading-relaxed">
+                Al crear cuenta aceptas los{" "}
+                <Link to="/terms" className="text-volu-emerald font-medium">
+                  Términos
+                </Link>{" "}
+                y la{" "}
+                <Link to="/privacy" className="text-volu-emerald font-medium">
+                  Privacidad
+                </Link>
+                .
+              </p>
+            )}
 
             {!isRegistering && (
               <div className="flex items-center justify-between mt-1">
@@ -296,7 +394,7 @@ const Login = () => {
           </form>
         )}
 
-        {!resetMode && (
+        {!resetMode && !recoveryMode && (
           <div className="mt-8 text-center text-sm border-t border-volu-border pt-6">
             <p className="text-volu-muted">
               {isRegistering ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}

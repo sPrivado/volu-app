@@ -5,6 +5,9 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import App from "./App.jsx";
 import { NotificationProvider } from "./context/NotificationContext.jsx";
+import { initSentry } from "./lib/sentry.js";
+
+initSentry();
 
 // --- INICIO DEL PARCHE:
 const originalConsoleError = console.error;

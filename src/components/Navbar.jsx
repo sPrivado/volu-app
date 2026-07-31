@@ -15,6 +15,7 @@ import {
   Plus,
   Home,
   AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 
@@ -23,6 +24,7 @@ const NAV_LINKS = [
   { to: "/categories", icon: LayoutGrid, label: "Categorías" },
   { to: "/budgets", icon: PieChart, label: "Presupuestos" },
   { to: "/goals", icon: Target, label: "Metas" },
+  { to: "/recurring", icon: RefreshCw, label: "Recurrentes" },
 ];
 
 const SideNavItem = ({ to, icon: Icon, label }) => {
@@ -142,64 +144,69 @@ export default function Navbar({ onOpenSettings, userName = "" }) {
           Volu.
         </Link>
 
-        <nav className="flex flex-col gap-1 flex-1">
+        <nav className="flex flex-col gap-1">
           {NAV_LINKS.map((item) => (
             <SideNavItem key={item.to} {...item} />
           ))}
+        </nav>
+
+        <div className="flex-1 min-h-4" aria-hidden />
+
+        <div className="space-y-3">
           <Link
             to="/add"
-            className="mt-3 flex items-center justify-center gap-2 mx-1 px-3 py-2.5 rounded-xl bg-volu-emerald text-white text-sm font-semibold hover:bg-emerald-700 transition"
+            className="flex items-center justify-center gap-2 mx-1 px-3 py-2.5 rounded-xl bg-volu-emerald text-white text-sm font-semibold hover:bg-emerald-700 transition"
           >
             <Plus className="w-4 h-4" /> Nuevo
           </Link>
-        </nav>
 
-        <div className="border-t border-volu-border pt-4 mt-4 space-y-1">
-          <div className="flex items-center gap-1 px-1">
-            {onOpenSettings && (
-              <button
-                onClick={onOpenSettings}
-                className="p-2 text-volu-muted hover:text-volu-ink hover:bg-black/5 rounded-lg"
-                aria-label="Ajustes"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-            )}
-            <div className="relative" ref={desktopNotifRef}>
-              <button
-                onClick={handleToggleNotifications}
-                className={`p-2 rounded-lg relative ${showNotifications ? "text-volu-ink bg-black/5" : "text-volu-muted hover:text-volu-ink hover:bg-black/5"}`}
-                aria-label="Notificaciones"
-              >
-                <Bell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-volu-rose rounded-full" />
-                )}
-              </button>
-              {showNotifications && (
-                <NotificationsDropdown
-                  history={history}
-                  clearHistory={clearHistory}
-                />
+          <div className="border-t border-volu-border pt-3 space-y-1">
+            <div className="flex items-center gap-1 px-1">
+              {onOpenSettings && (
+                <button
+                  onClick={onOpenSettings}
+                  className="p-2 text-volu-muted hover:text-volu-ink hover:bg-black/5 rounded-lg"
+                  aria-label="Ajustes"
+                >
+                  <Settings className="w-4 h-4" />
+                </button>
               )}
+              <div className="relative" ref={desktopNotifRef}>
+                <button
+                  onClick={handleToggleNotifications}
+                  className={`p-2 rounded-lg relative ${showNotifications ? "text-volu-ink bg-black/5" : "text-volu-muted hover:text-volu-ink hover:bg-black/5"}`}
+                  aria-label="Notificaciones"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-volu-rose rounded-full" />
+                  )}
+                </button>
+                {showNotifications && (
+                  <NotificationsDropdown
+                    history={history}
+                    clearHistory={clearHistory}
+                  />
+                )}
+              </div>
+              <button
+                onClick={handleSignOut}
+                className="p-2 text-volu-muted hover:text-volu-ink hover:bg-black/5 rounded-lg ml-auto"
+                aria-label="Salir"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              onClick={handleSignOut}
-              className="p-2 text-volu-muted hover:text-volu-ink hover:bg-black/5 rounded-lg ml-auto"
-              aria-label="Salir"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex items-center gap-3 px-2 py-2 rounded-xl">
-            <div className="w-9 h-9 rounded-full bg-volu-emerald-soft text-volu-emerald flex items-center justify-center text-sm font-bold shrink-0">
-              {initial}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold truncate capitalize">
-                {displayName}
-              </p>
-              <p className="text-[11px] text-volu-muted">Personal</p>
+            <div className="flex items-center gap-3 px-2 py-2 rounded-xl">
+              <div className="w-9 h-9 rounded-full bg-volu-emerald-soft text-volu-emerald flex items-center justify-center text-sm font-bold shrink-0">
+                {initial}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate capitalize">
+                  {displayName}
+                </p>
+                <p className="text-[11px] text-volu-muted">Personal</p>
+              </div>
             </div>
           </div>
         </div>
@@ -246,12 +253,13 @@ export default function Navbar({ onOpenSettings, userName = "" }) {
         <MobileNavItem to="/budgets" icon={PieChart} label="Límites" />
         <Link
           to="/add"
+          aria-label="Nuevo movimiento"
           className="bg-volu-emerald text-white p-4 rounded-full -mt-8 border-4 border-volu-paper shadow-[0_8px_24px_rgba(5,150,105,0.35)] active:scale-95 transition"
         >
-          <Plus className="w-6 h-6" />
+          <Plus className="w-6 h-6" aria-hidden />
         </Link>
         <MobileNavItem to="/goals" icon={Target} label="Metas" />
-        <MobileNavItem to="/categories" icon={LayoutGrid} label="Cats" />
+        <MobileNavItem to="/categories" icon={LayoutGrid} label="Categorías" />
       </nav>
     </>
   );

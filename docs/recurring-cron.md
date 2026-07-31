@@ -3,6 +3,8 @@
 Procesa reglas de `recurring_transactions` **sin** que el usuario abra la app.
 El Dashboard sigue teniendo el fallback al cargar.
 
+**Importante:** `CRON_SECRET` es **obligatorio**. Sin él, la función responde 503.
+
 ## 1. Deploy
 
 ```bash

@@ -98,14 +98,17 @@ const Landing = () => {
           <img src="/logo.svg" alt="Volu" className="w-9 h-9 rounded-xl" />
           Volu.
         </a>
-        <div className="hidden md:flex items-center gap-8 text-sm font-medium text-volu-muted">
+        <div className="hidden sm:flex items-center gap-4 md:gap-8 text-sm font-medium text-volu-muted">
           <a href="#comparar" className="hover:text-volu-ink transition">
             Por qué Volu
           </a>
           <a href="#producto" className="hover:text-volu-ink transition">
             Producto
           </a>
-          <a href="#funciones" className="hover:text-volu-ink transition">
+          <a
+            href="#funciones"
+            className="hidden md:inline hover:text-volu-ink transition"
+          >
             Cómo funciona
           </a>
           <a href="#precios" className="hover:text-volu-ink transition">
@@ -533,23 +536,30 @@ const Landing = () => {
             <img src="/logo.svg" alt="" className="w-7 h-7 rounded-lg" />
             Volu.
           </div>
-          <div className="flex gap-6 text-sm text-volu-muted">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-volu-muted">
             <a href="#producto" className="hover:text-volu-ink">
               Producto
-            </a>
-            <a href="#funciones" className="hover:text-volu-ink">
-              Cómo funciona
             </a>
             <a href="#precios" className="hover:text-volu-ink">
               Precios
             </a>
+            <Link to="/faq" className="hover:text-volu-ink">
+              FAQ
+            </Link>
+            <Link to="/privacy" className="hover:text-volu-ink">
+              Privacidad
+            </Link>
+            <Link to="/terms" className="hover:text-volu-ink">
+              Términos
+            </Link>
             <Link to="/login" className="hover:text-volu-ink">
               Entrar
             </Link>
           </div>
         </div>
         <div className="border-t border-volu-border py-3 text-center text-xs text-volu-muted">
-          © {new Date().getFullYear()} Volu.
+          © {new Date().getFullYear()} Volu. · Exporta CSV del mes cuando
+          necesites el archivo.
         </div>
       </footer>
     </div>

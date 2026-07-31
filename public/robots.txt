@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /add
+Disallow: /budgets
+Disallow: /goals
+Disallow: /categories
+Disallow: /recurring
+Disallow: /settings
+
+Sitemap: https://volu-app.vercel.app/sitemap.xml

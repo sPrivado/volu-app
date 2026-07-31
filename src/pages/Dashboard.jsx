@@ -11,6 +11,8 @@ import {
   CURRENCY_KEY,
 } from "../lib/currency";
 import { checkAndProcessRecurring } from "../services/recurringService";
+import { getUserDisplayName } from "../lib/userDisplayName";
+import { ensureDefaultCategories } from "../lib/onboarding";
 import {
   Calendar,
   Search,
@@ -36,22 +38,16 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
 } from "recharts";
 import { Link } from "react-router-dom";
 
-const DEFAULT_COLORS = [
-  "#0f766e",
-  "#0d9488",
-  "#b91c4a",
-  "#b45309",
-  "#4f46e5",
-  "#a21caf",
-];
+const CHART = {
+  emerald: "#0f766e",
+  rose: "#b91c4a",
+  muted: "#6a7871",
+  grid: "rgba(28,43,36,0.08)",
+  border: "rgba(28,43,36,0.09)",
+};
 
 const TABS = [
   { id: "resumen", label: "Resumen" },
@@ -89,6 +85,15 @@ function fmtCompact(n) {
     notation: "compact",
     maximumFractionDigits: 1,
   });
+}
+
+/** Full amount — clearer than compact "1,7 M" for money decisions */
+function fmtMoney(n, symbol) {
+  const abs = Math.abs(n).toLocaleString("es-CO", {
+    maximumFractionDigits: 0,
+  });
+  if (n < 0) return `−${symbol}${abs}`;
+  return `${symbol}${abs}`;
 }
 
 function Delta({ value, goodWhenUp = true }) {
@@ -298,9 +303,12 @@ const Dashboard = () => {
         data: { user },
       } = await supabase.auth.getUser();
       if (user) {
-        const metaName =
-          user.user_metadata?.display_name || user.user_metadata?.full_name;
-        setUserName(metaName || user.email.split("@")[0]);
+        setUserName(getUserDisplayName(user));
+
+        const seeded = await ensureDefaultCategories(supabase, user.id);
+        if (seeded.seeded) {
+          notify.info("Cargamos categorías sugeridas para que empieces ya");
+        }
 
         if (runRecurring) {
           const recurring = await checkAndProcessRecurring();
@@ -380,7 +388,7 @@ const Dashboard = () => {
       ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100)
       : null;
 
-  // Last 12 months income vs expense — fills the chart like Figma
+  // Last 12 months income vs expense
   const yearTrend = useMemo(() => {
     const end = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
     return Array.from({ length: 12 }, (_, i) => {
@@ -395,40 +403,7 @@ const Dashboard = () => {
     });
   }, [transactions, currentDate, exchangeRate]);
 
-  const expenseByCat = monthTransactions
-    .filter((t) => t.categories?.type === "expense")
-    .reduce((acc, t) => {
-      const name = t.categories?.name || "Otros";
-      acc[name] = (acc[name] || 0) + parseFloat(t.amount);
-      return acc;
-    }, {});
-
-  const pieData = Object.keys(expenseByCat)
-    .map((name) => ({
-      name,
-      value: convert(expenseByCat[name]),
-    }))
-    .sort((a, b) => b.value - a.value);
-
-  const pieTotal = pieData.reduce((a, b) => a + b.value, 0) || 1;
-
-  // Quarterly net margin % for current year (or last 4 quarters)
-  const quarterBars = useMemo(() => {
-    const year = currentDate.getFullYear();
-    return [1, 2, 3, 4].map((q) => {
-      const startM = (q - 1) * 3;
-      let income = 0;
-      let expense = 0;
-      for (let m = startM; m < startM + 3; m++) {
-        const key = `${year}-${String(m + 1).padStart(2, "0")}`;
-        const txs = transactions.filter((t) => t.date.startsWith(key));
-        income += sumByType(txs, "income");
-        expense += sumByType(txs, "expense");
-      }
-      const margin = income > 0 ? ((income - expense) / income) * 100 : 0;
-      return { q: `Q${q}`, margen: Math.round(margin) };
-    });
-  }, [transactions, currentDate]);
+  const hasChartData = yearTrend.some((m) => m.ingresos > 0 || m.gastos > 0);
 
   const changeMonth = (offset) => setCurrentDate(shiftMonth(currentDate, offset));
 
@@ -519,46 +494,70 @@ const Dashboard = () => {
   });
 
   const focusBudget = budgetStatus[0] || null;
+  const savingsAmount = monthlyIncome - monthlyExpense;
 
   const kpis = [
     {
+      id: "ingresos",
       label: "Ingresos",
-      value: `${symbol}${fmtCompact(convert(monthlyIncome))}`,
+      value: fmtMoney(convert(monthlyIncome), symbol),
       delta: pctChange(monthlyIncome, prevIncome),
       accent: "text-volu-emerald",
+      shell: "bg-emerald-50/80 border-volu-emerald/20",
       hint: "Suma de todos los movimientos marcados como ingreso en el mes seleccionado.",
     },
     {
+      id: "gastos",
       label: "Gastos",
-      value: `${symbol}${fmtCompact(convert(monthlyExpense))}`,
+      value: fmtMoney(convert(monthlyExpense), symbol),
       delta: pctChange(monthlyExpense, prevExpense),
       accent: "text-volu-rose",
+      shell: "bg-rose-50/80 border-volu-rose/20",
       goodWhenUp: false,
       hint: "Suma de todos los movimientos marcados como gasto en el mes seleccionado.",
     },
     {
-      label: "Balance",
-      value: `${symbol}${fmtCompact(convert(monthlyBalance))}`,
+      id: "balance",
+      label: "Te queda",
+      value: fmtMoney(convert(monthlyBalance), symbol),
       delta: pctChange(monthlyBalance, prevBalance),
-      hint: "Ingresos menos gastos del mes. Si es positivo, ese mes sobró dinero.",
+      accent:
+        monthlyBalance >= 0 ? "text-volu-emerald" : "text-volu-rose",
+      shell: "bg-sky-50/90 border-sky-700/15",
+      sub: "Ingresos − gastos del mes",
+      hint: "Lo que sobró (o faltó) este mes: ingresos menos gastos.",
     },
     {
+      id: "ahorro",
       label: focusBudget ? "Presupuesto" : "Ahorro",
       value: focusBudget
-        ? `${Math.round(focusBudget.pct)}%`
-        : savingsPct !== null
-          ? `${savingsPct}%`
+        ? fmtMoney(convert(focusBudget.spent), symbol)
+        : monthlyIncome > 0
+          ? fmtMoney(convert(Math.max(0, savingsAmount)), symbol)
           : "—",
       delta: null,
-      sub: focusBudget ? focusBudget.name : "del ingreso del mes",
+      accent: "text-volu-ink",
+      shell: "bg-amber-50/80 border-amber-600/15",
+      sub: focusBudget
+        ? `${Math.round(focusBudget.pct)}% de ${fmtMoney(convert(focusBudget.limit), symbol)} · ${focusBudget.name}`
+        : savingsPct !== null
+          ? `${savingsPct}% del ingreso del mes`
+          : "Sin ingresos este mes",
       hint: focusBudget
-        ? `Porcentaje usado del límite “${focusBudget.name}”: gasto ÷ tope × 100. Muestra la categoría con mayor uso.`
-        : "Porcentaje del ingreso que no se gastó: (ingresos − gastos) ÷ ingresos × 100.",
+        ? `Cuánto llevas gastado del límite “${focusBudget.name}”. El % es gasto ÷ tope.`
+        : "Dinero que no gastaste este mes. El % es esa cantidad respecto al ingreso.",
     },
   ];
 
   const card =
-    "bg-volu-surface border border-volu-border rounded-2xl flex flex-col min-h-0 overflow-hidden";
+    "bg-white border border-volu-border rounded-2xl flex flex-col min-h-0 overflow-hidden shadow-[0_1px_2px_rgba(28,43,36,0.04)]";
+
+  const emptyFilterLabel =
+    activeTab === "ingresos"
+      ? "Sin ingresos este mes"
+      : activeTab === "gastos"
+        ? "Sin gastos este mes"
+        : "Sin movimientos este mes";
 
   return (
     <PageShell
@@ -580,16 +579,37 @@ const Dashboard = () => {
           <Loader2 className="w-10 h-10 animate-spin text-volu-emerald" />
         </div>
       ) : (
-        <div className="flex flex-col gap-5 md:gap-6 pb-4 w-full">
-          {/* Top bar */}
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
+        <div className="flex flex-col gap-5 md:gap-6 pb-4 w-full max-w-6xl mx-auto">
+          {/* Header — mes como señal primaria */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 mb-1">
+                <button
+                  type="button"
+                  onClick={() => changeMonth(-1)}
+                  className="p-1.5 text-volu-muted hover:bg-volu-emerald-soft rounded-lg"
+                  aria-label="Mes anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <p className="text-sm text-volu-ink/55 capitalize font-medium">
+                  {monthTitle}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => changeMonth(1)}
+                  className="p-1.5 text-volu-muted hover:bg-volu-emerald-soft rounded-lg"
+                  aria-label="Mes siguiente"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
               {isEditingName ? (
                 <div className="flex items-center gap-2">
                   <input
                     autoFocus
                     type="text"
-                    className="bg-volu-surface border border-volu-border rounded-lg px-3 py-1.5 text-xl font-display font-semibold outline-none focus:border-volu-emerald max-w-[180px]"
+                    className="bg-white border border-volu-border rounded-lg px-3 py-1.5 text-2xl font-display font-semibold outline-none focus:border-volu-emerald max-w-[200px]"
                     value={tempName}
                     onChange={(e) => setTempName(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleUpdateName()}
@@ -607,81 +627,66 @@ const Dashboard = () => {
                     setTempName(userName);
                     setIsEditingName(true);
                   }}
-                  className="font-display text-2xl font-semibold capitalize truncate hover:opacity-80 text-left"
+                  className="font-display text-2xl md:text-3xl font-semibold tracking-tight truncate hover:opacity-80 text-left"
                 >
-                  {userName}
+                  Resumen
+                  <span className="text-volu-ink/35 font-medium">
+                    {" "}
+                    · {userName}
+                  </span>
                 </button>
               )}
-              <div className="flex gap-1 p-1 bg-volu-surface border border-volu-border rounded-xl w-fit">
-                {TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`px-3.5 py-2 rounded-lg text-sm font-semibold transition ${
-                      activeTab === tab.id
-                        ? "bg-volu-emerald text-white"
-                        : "text-volu-muted hover:text-volu-ink"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center bg-volu-surface border border-volu-border rounded-xl p-1">
-                <button
-                  onClick={() => changeMonth(-1)}
-                  className="p-2 text-volu-muted hover:bg-volu-emerald-soft rounded-lg"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-3 font-mono text-xs capitalize min-w-[120px] text-center flex items-center justify-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-volu-muted" />
-                  {monthTitle}
-                </span>
-                <button
-                  onClick={() => changeMonth(1)}
-                  className="p-2 text-volu-muted hover:bg-volu-emerald-soft rounded-lg"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
               <button
                 type="button"
                 onClick={() =>
                   window.dispatchEvent(new Event("volu-open-settings"))
                 }
-                className="px-3 py-2 rounded-xl bg-volu-surface border border-volu-border text-xs font-bold text-volu-emerald flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl bg-white border border-volu-border text-xs font-bold text-volu-emerald flex items-center gap-1.5"
               >
                 <Wallet className="w-3.5 h-3.5" />
                 {displayCurrency}
               </button>
-              <Button size="sm" variant="secondary" onClick={exportCsv}>
-                <Download className="w-3.5 h-3.5" /> CSV
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={exportCsv}
+                title="Exporta solo el mes seleccionado"
+              >
+                <Download className="w-3.5 h-3.5" /> CSV del mes
               </Button>
+              <Link to="/add" className="hidden sm:block">
+                <Button size="sm" className="!px-4">
+                  <Plus className="w-4 h-4" /> Nuevo
+                </Button>
+              </Link>
             </div>
           </div>
 
-          {/* KPI row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {/* KPIs — montos completos; “Te queda” destacado; ahorro en $ */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             {kpis.map((kpi) => (
               <div
-                key={kpi.label}
-                className="bg-volu-surface border border-volu-border rounded-2xl px-5 py-5"
+                key={kpi.id}
+                className={`rounded-xl sm:rounded-2xl px-3.5 py-3.5 sm:px-5 sm:py-4 border ${kpi.shell}`}
               >
-                <p className="text-xs font-semibold text-volu-muted mb-3 inline-flex items-center">
+                <p className="text-[10px] sm:text-xs font-semibold text-volu-ink/55 mb-1.5 sm:mb-2 inline-flex items-center">
                   {kpi.label}
                   <Hint text={kpi.hint} />
                 </p>
                 <p
-                  className={`font-display text-3xl font-semibold tracking-tight truncate leading-none mb-3 ${kpi.accent || "text-volu-ink"}`}
+                  className={`font-display text-base sm:text-xl lg:text-2xl font-semibold tracking-tight leading-snug mb-1.5 sm:mb-2 tabular-nums ${
+                    kpi.accent || "text-volu-ink"
+                  }`}
                 >
                   {kpi.value}
                 </p>
                 {kpi.sub ? (
-                  <p className="text-xs text-volu-muted truncate">{kpi.sub}</p>
+                  <p className="text-[10px] sm:text-xs text-volu-muted truncate">
+                    {kpi.sub}
+                  </p>
                 ) : (
                   <Delta
                     value={kpi.delta}
@@ -692,25 +697,37 @@ const Dashboard = () => {
             ))}
           </div>
 
-          {/* Mid row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className={`${card} lg:col-span-2 p-5 min-h-[300px]`}>
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <SectionTitle hint="Totales de ingresos y gastos de cada mes, en los últimos 12 meses. Sirve para ver si gastas más o menos que lo que entra a lo largo del año.">
-                  Ingresos vs Gastos
-                </SectionTitle>
-                <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wide pt-1">
-                  <span className="flex items-center gap-1.5 text-volu-emerald">
-                    <span className="w-2 h-2 rounded-full bg-volu-emerald" />
-                    Ingresos
-                  </span>
-                  <span className="flex items-center gap-1.5 text-volu-rose">
-                    <span className="w-2 h-2 rounded-full bg-volu-rose" />
-                    Gastos
-                  </span>
-                </div>
+          {/* Único gráfico — ancho completo */}
+          <div className={`${card} p-4 sm:p-5`}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <SectionTitle hint="Totales de ingresos y gastos de cada mes, en los últimos 12 meses. Sirve para ver si gastas más o menos que lo que entra a lo largo del año.">
+                Ingresos vs Gastos
+              </SectionTitle>
+              <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wide pt-1 shrink-0">
+                <span className="flex items-center gap-1.5 text-volu-emerald">
+                  <span className="w-2 h-2 rounded-full bg-volu-emerald" />
+                  Ingresos
+                </span>
+                <span className="flex items-center gap-1.5 text-volu-rose">
+                  <span className="w-2 h-2 rounded-full bg-volu-rose" />
+                  Gastos
+                </span>
               </div>
-              <div className="h-[280px] md:h-[320px] w-full">
+            </div>
+            {!hasChartData ? (
+              <div className="h-[200px] md:h-[240px] flex flex-col items-center justify-center gap-2 border border-dashed border-volu-border rounded-xl bg-volu-paper/50">
+                <Calendar className="w-8 h-8 text-volu-muted/50" />
+                <p className="text-sm text-volu-muted text-center px-4">
+                  Aún no hay historial para graficar
+                </p>
+                <Link to="/add">
+                  <Button size="sm" variant="secondary">
+                    <Plus className="w-4 h-4" /> Registrar el primero
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="h-[220px] md:h-[280px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={yearTrend}
@@ -726,12 +743,12 @@ const Dashboard = () => {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#0f766e"
+                          stopColor={CHART.emerald}
                           stopOpacity={0.22}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#0f766e"
+                          stopColor={CHART.emerald}
                           stopOpacity={0}
                         />
                       </linearGradient>
@@ -744,30 +761,30 @@ const Dashboard = () => {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#b91c4a"
+                          stopColor={CHART.rose}
                           stopOpacity={0.16}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#b91c4a"
+                          stopColor={CHART.rose}
                           stopOpacity={0}
                         />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
-                      stroke="#0c1f1710"
+                      stroke={CHART.grid}
                       vertical={false}
                     />
                     <XAxis
                       dataKey="month"
-                      stroke="#5b6b63"
+                      stroke={CHART.muted}
                       fontSize={11}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
-                      stroke="#5b6b63"
+                      stroke={CHART.muted}
                       fontSize={10}
                       axisLine={false}
                       tickLine={false}
@@ -777,7 +794,7 @@ const Dashboard = () => {
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "#fff",
-                        border: "1px solid rgba(12,31,23,0.1)",
+                        border: `1px solid ${CHART.border}`,
                         borderRadius: "12px",
                       }}
                       formatter={(value, name) => [
@@ -788,7 +805,7 @@ const Dashboard = () => {
                     <Area
                       type="monotone"
                       dataKey="ingresos"
-                      stroke="#0f766e"
+                      stroke={CHART.emerald}
                       strokeWidth={2.25}
                       fill="url(#fillIncome)"
                       dot={false}
@@ -797,7 +814,7 @@ const Dashboard = () => {
                     <Area
                       type="monotone"
                       dataKey="gastos"
-                      stroke="#b91c4a"
+                      stroke={CHART.rose}
                       strokeWidth={2.25}
                       fill="url(#fillExpense)"
                       dot={false}
@@ -806,136 +823,17 @@ const Dashboard = () => {
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-            </div>
-
-            <div className={`${card} p-5 min-h-[300px]`}>
-              <SectionTitle hint="Cómo se reparte el gasto del mes seleccionado entre categorías. Cada % es: gasto de esa categoría ÷ gasto total del mes × 100.">
-                Distribución de Gastos
-              </SectionTitle>
-              {pieData.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center gap-2 border border-dashed border-volu-border rounded-xl bg-volu-paper/40 min-h-[200px]">
-                  <p className="text-sm text-volu-muted">Sin gastos este mes</p>
-                  <Link
-                    to="/add"
-                    className="text-xs font-semibold text-volu-emerald"
-                  >
-                    Añadir gasto
-                  </Link>
-                </div>
-              ) : (
-                <div className="flex flex-col sm:flex-row items-center gap-4 mt-2">
-                  <div className="flex-1 w-full space-y-2.5 min-w-0">
-                    {pieData.slice(0, 5).map((item, i) => (
-                      <div
-                        key={item.name}
-                        className="flex items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{
-                              backgroundColor:
-                                DEFAULT_COLORS[i % DEFAULT_COLORS.length],
-                            }}
-                          />
-                          <span className="truncate font-medium">
-                            {item.name}
-                          </span>
-                        </div>
-                        <span className="font-mono text-volu-muted shrink-0">
-                          {Math.round((item.value / pieTotal) * 100)}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="w-[150px] h-[150px] shrink-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={pieData}
-                          innerRadius={44}
-                          outerRadius={68}
-                          paddingAngle={3}
-                          dataKey="value"
-                          stroke="none"
-                        >
-                          {pieData.map((_, i) => (
-                            <Cell
-                              key={`cell-${i}`}
-                              fill={DEFAULT_COLORS[i % DEFAULT_COLORS.length]}
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          formatter={(value) =>
-                            `${symbol} ${Number(value).toLocaleString()}`
-                          }
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Bottom row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className={`${card} p-5 min-h-[280px]`}>
-              <SectionTitle hint="Porcentaje del ingreso que quedó después de gastar, en cada trimestre del año en curso. Se calcula: (ingresos − gastos) ÷ ingresos × 100. Un margen alto significa que ahorraste más esa temporada.">
-                Margen por Trimestre
-              </SectionTitle>
-              <div className="h-[200px] w-full mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={quarterBars}
-                    margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="#0c1f1710"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="q"
-                      stroke="#5b6b63"
-                      fontSize={11}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      stroke="#5b6b63"
-                      fontSize={10}
-                      axisLine={false}
-                      tickLine={false}
-                      width={32}
-                      tickFormatter={(v) => `${v}%`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#fff",
-                        border: "1px solid rgba(12,31,23,0.1)",
-                        borderRadius: "12px",
-                      }}
-                      formatter={(value) => [`${value}%`, "Margen"]}
-                    />
-                    <Bar
-                      dataKey="margen"
-                      fill="#0f766e"
-                      radius={[8, 8, 0, 0]}
-                      maxBarSize={40}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className={`${card} lg:col-span-2 min-h-[280px]`}>
-              <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
-                <SectionTitle hint="Movimientos del mes seleccionado (ingresos y gastos). Puedes filtrar con las pestañas Resumen / Ingresos / Gastos o buscar por texto.">
-                  Últimas Transacciones
+          {/* Movimientos — ancho completo */}
+          <div className={`${card}`}>
+            <div className="flex flex-col gap-3 px-4 sm:px-5 pt-4 sm:pt-5 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <SectionTitle hint="Movimientos del mes seleccionado. Las pestañas Resumen / Ingresos / Gastos solo filtran esta lista; no cambian los KPIs ni el gráfico.">
+                  Movimientos
                 </SectionTitle>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-volu-muted" />
                     <input
@@ -943,97 +841,162 @@ const Dashboard = () => {
                       placeholder="Buscar..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="bg-volu-paper border border-volu-border rounded-lg pl-8 pr-3 py-1.5 text-xs outline-none focus:border-volu-emerald w-28 md:w-36"
+                      className="bg-volu-paper border border-volu-border rounded-lg pl-8 pr-3 py-1.5 text-xs outline-none focus:border-volu-emerald w-32 sm:w-40"
                     />
                   </div>
-                  <Link
-                    to="/add"
-                    className="text-xs font-semibold text-volu-emerald whitespace-nowrap"
-                  >
-                    Nuevo
-                  </Link>
-                </div>
-              </div>
-
-              {listToRender.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center gap-2 px-4 py-8">
-                  <p className="text-sm text-volu-muted">Sin movimientos</p>
-                  <Link to="/add">
-                    <Button size="sm">
-                      <Plus className="w-4 h-4" /> Registrar
+                  <Link to="/add" className="hidden md:block">
+                    <Button size="sm" variant="secondary">
+                      <Plus className="w-3.5 h-3.5" /> Nuevo
                     </Button>
                   </Link>
                 </div>
-              ) : (
-                <div className="flex-1 min-h-0 overflow-auto">
+              </div>
+              <div className="flex gap-1 p-1 bg-volu-paper border border-volu-border rounded-xl w-fit">
+                {TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                      activeTab === tab.id
+                        ? "bg-volu-emerald text-white"
+                        : "text-volu-muted hover:text-volu-ink"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {listToRender.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 border-t border-volu-border">
+                <p className="text-sm text-volu-muted">{emptyFilterLabel}</p>
+                <Link to="/add">
+                  <Button size="sm">
+                    <Plus className="w-4 h-4" /> Registrar
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <>
+                {/* Móvil — filas tipo lista */}
+                <ul className="md:hidden border-t border-volu-border divide-y divide-volu-border">
+                  {listToRender.map((t) => {
+                    const isIncome = t.categories?.type === "income";
+                    return (
+                      <li
+                        key={t.id}
+                        className="flex items-center gap-3 px-4 py-3"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-volu-emerald-soft text-volu-emerald flex items-center justify-center shrink-0">
+                          <CategoryIcon
+                            iconKey={t.categories?.icon}
+                            name={t.categories?.name}
+                            className="w-4 h-4"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold truncate">
+                            {t.description || t.categories?.name || "—"}
+                          </p>
+                          <p className="text-[11px] text-volu-ink/50 truncate">
+                            {t.categories?.name || "Sin categoría"} · {t.date}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p
+                            className={`font-mono text-sm font-semibold tabular-nums ${isIncome ? "text-volu-emerald" : "text-volu-rose"}`}
+                          >
+                            {isIncome ? "+" : "−"}
+                            {symbol}
+                            {convert(parseFloat(t.amount)).toLocaleString()}
+                          </p>
+                          <div className="flex justify-end gap-0.5 mt-0.5">
+                            <button
+                              onClick={() => openEdit(t)}
+                              className="p-1 text-volu-muted hover:text-volu-emerald"
+                              aria-label="Editar"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => requestDelete(t.id)}
+                              className="p-1 text-volu-muted hover:text-volu-rose"
+                              aria-label="Eliminar"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Desktop — tabla con categoría real */}
+                <div className="hidden md:block border-t border-volu-border overflow-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-volu-surface">
+                    <thead className="sticky top-0 bg-white">
                       <tr className="text-[10px] uppercase tracking-wider text-volu-muted border-b border-volu-border">
-                        <th className="px-4 py-2 font-bold">Fecha</th>
-                        <th className="px-2 py-2 font-bold hidden sm:table-cell">
-                          Descripción
-                        </th>
-                        <th className="px-2 py-2 font-bold">Categoría</th>
-                        <th className="px-2 py-2 font-bold text-right">
+                        <th className="px-5 py-2.5 font-bold">Fecha</th>
+                        <th className="px-2 py-2.5 font-bold">Descripción</th>
+                        <th className="px-2 py-2.5 font-bold">Categoría</th>
+                        <th className="px-2 py-2.5 font-bold text-right">
                           Importe
                         </th>
-                        <th className="px-3 py-2 font-bold w-16" />
+                        <th className="px-4 py-2.5 font-bold w-16" />
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-volu-border">
-                      {listToRender.slice(0, 8).map((t) => {
+                      {listToRender.map((t) => {
                         const isIncome = t.categories?.type === "income";
                         return (
                           <tr
                             key={t.id}
                             className="hover:bg-volu-paper/70 group"
                           >
-                            <td className="px-4 py-2.5 font-mono text-xs text-volu-muted whitespace-nowrap">
+                            <td className="px-5 py-3 font-mono text-xs text-volu-muted whitespace-nowrap">
                               {t.date}
                             </td>
-                            <td className="px-2 py-2.5 hidden sm:table-cell">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <div className="w-7 h-7 rounded-lg bg-volu-emerald-soft text-volu-emerald flex items-center justify-center shrink-0">
+                            <td className="px-2 py-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-volu-emerald-soft text-volu-emerald flex items-center justify-center shrink-0">
                                   <CategoryIcon
                                     iconKey={t.categories?.icon}
                                     name={t.categories?.name}
                                     className="w-3.5 h-3.5"
                                   />
                                 </div>
-                                <span className="truncate text-xs">
+                                <span className="truncate font-medium">
                                   {t.description || "—"}
                                 </span>
                               </div>
                             </td>
-                            <td className="px-2 py-2.5">
-                              <span
-                                className={`inline-flex text-[10px] font-semibold px-2 py-0.5 rounded-md ${
-                                  isIncome
-                                    ? "bg-volu-emerald-soft text-volu-emerald"
-                                    : "bg-rose-50 text-volu-rose"
-                                }`}
-                              >
-                                {isIncome ? "Ingreso" : "Gasto"}
+                            <td className="px-2 py-3">
+                              <span className="text-xs text-volu-ink/70">
+                                {t.categories?.name || "Sin categoría"}
                               </span>
                             </td>
                             <td
-                              className={`px-2 py-2.5 text-right font-mono text-xs font-bold whitespace-nowrap ${isIncome ? "text-volu-emerald" : "text-volu-rose"}`}
+                              className={`px-2 py-3 text-right font-mono text-sm font-semibold whitespace-nowrap ${isIncome ? "text-volu-emerald" : "text-volu-rose"}`}
                             >
-                              {isIncome ? "+" : "−"}{" "}
-                              {convert(parseFloat(t.amount)).toLocaleString()}{" "}
+                              {isIncome ? "+" : "−"}
                               {symbol}
+                              {convert(parseFloat(t.amount)).toLocaleString()}
                             </td>
-                            <td className="px-2 py-2.5">
+                            <td className="px-3 py-3">
                               <div className="flex justify-end gap-0.5 opacity-40 group-hover:opacity-100">
                                 <button
                                   onClick={() => openEdit(t)}
-                                  className="p-1 text-volu-muted hover:text-volu-emerald"
+                                  className="p-1.5 text-volu-muted hover:text-volu-emerald"
+                                  aria-label="Editar"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => requestDelete(t.id)}
-                                  className="p-1 text-volu-muted hover:text-volu-rose"
+                                  className="p-1.5 text-volu-muted hover:text-volu-rose"
+                                  aria-label="Eliminar"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1045,8 +1008,8 @@ const Dashboard = () => {
                     </tbody>
                   </table>
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
         </div>
       )}

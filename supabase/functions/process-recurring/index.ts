@@ -47,17 +47,25 @@ serve(async (req) => {
   }
 
   try {
+    // CRON_SECRET is required in production — never leave this endpoint open.
     const cronSecret = Deno.env.get("CRON_SECRET");
-    if (cronSecret) {
-      const header =
-        req.headers.get("x-cron-secret") ||
-        req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-      if (header !== cronSecret) {
-        return new Response(JSON.stringify({ error: "Unauthorized" }), {
-          status: 401,
+    if (!cronSecret) {
+      return new Response(
+        JSON.stringify({ error: "CRON_SECRET not configured" }),
+        {
+          status: 503,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+        },
+      );
+    }
+    const header =
+      req.headers.get("x-cron-secret") ||
+      req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+    if (header !== cronSecret) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";

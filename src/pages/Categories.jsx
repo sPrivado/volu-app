@@ -160,7 +160,7 @@ const Categories = () => {
       </div>
       <button
         onClick={() => requestDelete(cat.id)}
-        className="p-3 text-volu-muted hover:text-volu-rose hover:bg-rose-50 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
+        className="p-3 text-volu-muted hover:text-volu-rose hover:bg-rose-50 rounded-xl opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all"
       >
         <Trash2 className="w-5 h-5" />
       </button>

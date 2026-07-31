@@ -222,7 +222,7 @@ const Goals = () => {
                       {goal.target_amount.toLocaleString()}
                     </div>
                   </div>
-                  <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => openEdit(goal)}
                       className="p-2 rounded-lg bg-volu-paper border border-volu-border hover:bg-volu-emerald-soft hover:text-volu-emerald text-volu-muted transition cursor-pointer"

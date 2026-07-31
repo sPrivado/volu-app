@@ -45,7 +45,7 @@ Inferred from the app queries. Apply and verify in the Supabase SQL editor.
 | name | text | |
 | target_amount | numeric | |
 | current_amount | numeric | default 0 |
-| target_date | date | nullable |
+| deadline | date | nullable (app field; also accept target_date legacy) |
 | created_at | timestamptz | |
 
 ### `recurring_transactions`

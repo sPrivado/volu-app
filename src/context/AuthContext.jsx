@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "../services/supabase";
 
 const AuthContext = createContext();
@@ -25,7 +26,13 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{ user, loading }}>
-      {!loading && children}
+      {loading ? (
+        <div className="min-h-dvh flex items-center justify-center bg-volu-paper text-volu-muted">
+          <Loader2 className="w-8 h-8 animate-spin text-volu-emerald" />
+        </div>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 };

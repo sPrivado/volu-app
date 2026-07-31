@@ -178,9 +178,14 @@ const AddTransaction = () => {
         }
 
         const status = error.context?.status;
-        if (status === 429 || detail.includes("429") || detail.includes("saturada")) {
+        if (
+          status === 429 ||
+          detail.includes("429") ||
+          detail.includes("saturada") ||
+          detail.includes("límite")
+        ) {
           throw new Error(
-            "Gemini está en límite de cuota (429). Espera 1–2 minutos o revisa tu plan en AI Studio.",
+            "El escaneo está saturado o llegaste al límite diario. Espera un minuto o registra el gasto a mano.",
           );
         }
         if (
@@ -189,10 +194,12 @@ const AddTransaction = () => {
           status === 404
         ) {
           throw new Error(
-            "La función analyze-receipt no está desplegada en Supabase.",
+            "El escaneo no está disponible ahora. Registra el gasto a mano.",
           );
         }
-        throw new Error(detail || "Error al llamar al escáner");
+        throw new Error(
+          detail || "No pudimos escanear el recibo. Intenta de nuevo.",
+        );
       }
       if (data?.error) throw new Error(data.error);
 
@@ -253,21 +260,29 @@ const AddTransaction = () => {
 
       if (isRecurring) {
         const dayOfMonth = new Date(date + "T00:00:00").getDate();
-        await supabase.from("recurring_transactions").insert([
-          {
-            user_id: user.id,
-            amount: payload.amount,
-            description: payload.description,
-            category_id: payload.category_id,
-            day_of_month: dayOfMonth,
-            last_processed_date: date,
-          },
-        ]);
-        notify.info(
-          txType === "income"
-            ? "Se programó como ingreso mensual"
-            : "Se programó como pago mensual",
-        );
+        const { error: recError } = await supabase
+          .from("recurring_transactions")
+          .insert([
+            {
+              user_id: user.id,
+              amount: payload.amount,
+              description: payload.description,
+              category_id: payload.category_id,
+              day_of_month: dayOfMonth,
+              last_processed_date: date,
+            },
+          ]);
+        if (recError) {
+          notify.error(
+            "El movimiento se guardó, pero no se pudo programar el recurrente.",
+          );
+        } else {
+          notify.info(
+            txType === "income"
+              ? "Se programó como ingreso mensual"
+              : "Se programó como pago mensual",
+          );
+        }
       }
 
       notify.success("¡Guardado!");
