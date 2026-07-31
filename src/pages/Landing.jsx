@@ -409,14 +409,14 @@ const Landing = () => {
                 aria-hidden
               />
               <div className="space-y-6 md:space-y-8">
-                {STORIES.map(({ num, icon: Icon, title, body }) => (
+                {STORIES.map(({ num, icon: StoryIcon, title, body }) => (
                   <article
                     key={title}
                     className="relative grid grid-cols-1 md:grid-cols-[3.25rem_minmax(0,1fr)] gap-4 md:gap-6 items-start"
                   >
                     <div className="relative z-10 flex md:justify-start">
                       <span className="w-11 h-11 rounded-full bg-volu-emerald text-white flex items-center justify-center shadow-md shadow-volu-emerald/25">
-                        <Icon className="w-5 h-5" aria-hidden />
+                        <StoryIcon className="w-5 h-5" aria-hidden />
                       </span>
                     </div>
                     <div className="rounded-2xl border border-volu-border bg-volu-surface px-5 py-5 md:px-7 md:py-6">

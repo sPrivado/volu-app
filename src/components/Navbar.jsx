@@ -27,7 +27,7 @@ const NAV_LINKS = [
   { to: "/recurring", icon: RefreshCw, label: "Recurrentes" },
 ];
 
-const SideNavItem = ({ to, icon: Icon, label }) => {
+const SideNavItem = ({ to, icon: NavIcon, label }) => {
   const location = useLocation();
   const isActive = location.pathname === to;
 
@@ -40,13 +40,15 @@ const SideNavItem = ({ to, icon: Icon, label }) => {
           : "text-volu-muted hover:text-volu-ink hover:bg-black/[0.03]"
       }`}
     >
-      <Icon className={`w-4 h-4 shrink-0 ${isActive ? "stroke-[2.5px]" : ""}`} />
+      <NavIcon
+        className={`w-4 h-4 shrink-0 ${isActive ? "stroke-[2.5px]" : ""}`}
+      />
       {label}
     </Link>
   );
 };
 
-const MobileNavItem = ({ to, icon: Icon, label }) => {
+const MobileNavItem = ({ to, icon: NavIcon, label }) => {
   const location = useLocation();
   const isActive = location.pathname === to;
 
@@ -59,7 +61,7 @@ const MobileNavItem = ({ to, icon: Icon, label }) => {
           : "text-volu-muted hover:text-volu-ink"
       }`}
     >
-      <Icon className={`w-6 h-6 ${isActive ? "stroke-[2.5px]" : ""}`} />
+      <NavIcon className={`w-6 h-6 ${isActive ? "stroke-[2.5px]" : ""}`} />
       <span className="text-[10px]">{label}</span>
     </Link>
   );
