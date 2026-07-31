@@ -60,20 +60,38 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
 
   const handleDeleteAccount = async () => {
     const ok = window.confirm(
-      "¿Eliminar tu cuenta? Se cerrará la sesión. Para borrar todos tus datos financieros, escríbenos a gerenciavolu@gmail.com o usa el panel de Supabase Auth.",
+      "¿Eliminar tu cuenta de forma permanente?\n\nSe borrarán movimientos, categorías, presupuestos, metas, recurrentes y tu acceso. Esta acción no se puede deshacer.",
     );
     if (!ok) return;
+
+    const typed = window.prompt(
+      'Para confirmar, escribe ELIMINAR (en mayúsculas):',
+    );
+    if (typed !== "ELIMINAR") {
+      notify.info("Eliminación cancelada");
+      return;
+    }
+
     setDeleting(true);
     try {
-      // Client cannot hard-delete auth.users with anon key; sign out + mark request.
-      await supabase.auth.updateUser({
-        data: { deletion_requested_at: new Date().toISOString() },
+      const { data, error } = await supabase.functions.invoke("delete-account", {
+        body: { confirm: "DELETE_MY_ACCOUNT" },
       });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      localStorage.removeItem(CURRENCY_KEY);
+      localStorage.removeItem("volu_remember_me");
+      sessionStorage.removeItem("volu_ephemeral_session");
       await supabase.auth.signOut();
-      notify.info("Sesión cerrada. Te contactaremos para completar el borrado.");
+      notify.success("Cuenta y datos eliminados");
       onClose();
-    } catch {
-      notify.error("No se pudo iniciar el borrado");
+      window.location.assign("/");
+    } catch (err) {
+      console.error(err);
+      notify.error(
+        "No se pudo eliminar la cuenta. Intenta de nuevo o escríbenos a gerenciavolu@gmail.com",
+      );
     } finally {
       setDeleting(false);
     }
@@ -181,7 +199,7 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
             ) : (
               <Trash2 className="w-4 h-4" />
             )}
-            Solicitar eliminación de cuenta
+            Eliminar cuenta y datos
           </Button>
         </div>
       </div>

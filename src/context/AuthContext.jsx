@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "../services/supabase";
+import { setSentryUser } from "../lib/sentry";
 
 const AuthContext = createContext();
 
@@ -10,14 +11,18 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
+      const next = session?.user ?? null;
+      setUser(next);
+      setSentryUser(next);
       setLoading(false);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      const next = session?.user ?? null;
+      setUser(next);
+      setSentryUser(next);
       setLoading(false);
     });
 

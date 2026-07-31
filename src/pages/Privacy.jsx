@@ -151,16 +151,15 @@ export default function Privacy() {
             </h2>
             <p>
               Puedes actualizar tu nombre en Ajustes, exportar el CSV del mes y
-              solicitar la eliminación de tu cuenta desde Ajustes. El borrado
-              completo en servidor puede requerir gestión por correo:{" "}
+              eliminar tu cuenta desde Ajustes (borra de forma permanente tus
+              datos financieros y el acceso). También puedes escribir a{" "}
               <a
                 className="text-volu-emerald font-medium hover:underline"
                 href={`mailto:${SUPPORT}`}
               >
                 {SUPPORT}
               </a>
-              . También puedes pedir acceso, actualización o corrección de tus
-              datos al mismo correo.
+              .
             </p>
           </section>
 
@@ -169,9 +168,9 @@ export default function Privacy() {
               8. Conservación
             </h2>
             <p>
-              Conservamos tus datos mientras la cuenta esté activa. Tras una
-              solicitud de eliminación atendida, los borraremos o anonimizaremos
-              en la medida que permita la plataforma.
+              Conservamos tus datos mientras la cuenta esté activa. Si eliminas
+              la cuenta desde Ajustes, borramos los datos asociados de forma
+              inmediata en la medida que permita la plataforma.
             </p>
           </section>
 

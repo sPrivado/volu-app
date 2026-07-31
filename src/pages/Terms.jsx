@@ -75,9 +75,8 @@ export default function Terms() {
                 privacidad.
               </li>
               <li>
-                Puedes exportar el mes en CSV y solicitar la eliminación de la
-                cuenta desde Ajustes; el borrado completo en servidor puede
-                requerir seguimiento por correo.
+                Puedes exportar el mes en CSV y eliminar tu cuenta desde
+                Ajustes; eso borra de forma permanente tus datos asociados.
               </li>
             </ul>
           </section>
