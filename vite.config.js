@@ -44,4 +44,21 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/@sentry")) return "sentry";
+          if (id.includes("node_modules/@supabase")) return "supabase";
+          if (
+            id.includes("node_modules/recharts") ||
+            id.includes("node_modules/victory-vendor") ||
+            id.includes("node_modules/d3-")
+          ) {
+            return "recharts";
+          }
+        },
+      },
+    },
+  },
 });

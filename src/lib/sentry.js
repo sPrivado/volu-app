@@ -1,52 +1,68 @@
-import * as Sentry from "@sentry/react";
-
+let SentryMod = null;
 let enabled = false;
+let initPromise = null;
 
 /**
- * Init Sentry when VITE_SENTRY_DSN is set (Vercel env / .env.local).
- * Without DSN, the app runs with no monitoring overhead.
+ * Loads @sentry/react only when VITE_SENTRY_DSN is set (keeps main chunk lean).
  */
 export function initSentry() {
+  if (initPromise) return initPromise;
+
   const dsn = import.meta.env.VITE_SENTRY_DSN;
-  if (!dsn || typeof window === "undefined") return;
+  if (!dsn || typeof window === "undefined") {
+    initPromise = Promise.resolve();
+    return initPromise;
+  }
 
-  Sentry.init({
-    dsn,
-    environment: import.meta.env.MODE,
-    sendDefaultPii: false,
-    integrations: [Sentry.browserTracingIntegration()],
-    tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0,
-    ignoreErrors: [
-      "The width(-1) and height(-1) of chart should be greater than 0",
-      "ResizeObserver loop",
-    ],
-  });
+  initPromise = import("@sentry/react")
+    .then((Sentry) => {
+      SentryMod = Sentry;
+      Sentry.init({
+        dsn,
+        environment: import.meta.env.MODE,
+        sendDefaultPii: false,
+        integrations: [Sentry.browserTracingIntegration()],
+        tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0,
+        ignoreErrors: [
+          "The width(-1) and height(-1) of chart should be greater than 0",
+          "ResizeObserver loop",
+        ],
+      });
+      enabled = true;
+    })
+    .catch((err) => {
+      if (import.meta.env.DEV) console.error("[volu] Sentry init failed", err);
+    });
 
-  enabled = true;
+  return initPromise;
 }
 
 export function captureException(error, context) {
-  if (!enabled) {
+  if (!enabled || !SentryMod) {
     if (import.meta.env.DEV) console.error("[volu]", error, context);
     return;
   }
-  Sentry.captureException(error, context ? { extra: context } : undefined);
+  SentryMod.captureException(error, context ? { extra: context } : undefined);
 }
 
 export function captureMessage(message, level = "info") {
-  if (!enabled) return;
-  Sentry.captureMessage(message, level);
+  if (!enabled || !SentryMod) return;
+  SentryMod.captureMessage(message, level);
 }
 
 export function setSentryUser(user) {
-  if (!enabled) return;
-  if (!user) {
-    Sentry.setUser(null);
+  const apply = () => {
+    if (!enabled || !SentryMod) return;
+    if (!user) {
+      SentryMod.setUser(null);
+      return;
+    }
+    SentryMod.setUser({ id: user.id });
+  };
+
+  if (!initPromise) {
+    apply();
     return;
   }
-  Sentry.setUser({
-    id: user.id,
-  });
+  initPromise.then(apply);
 }
-
-export { Sentry };

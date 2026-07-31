@@ -4,11 +4,11 @@ import { Loader2 } from "lucide-react";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
-import Privacy from "./pages/Privacy";
-import Terms from "./pages/Terms";
-import Faq from "./pages/Faq";
 import ProtectedRoute from "./components/ProtectedRoute";
 
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const Faq = lazy(() => import("./pages/Faq"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Categories = lazy(() => import("./pages/Categories"));
 const AddTransaction = lazy(() => import("./pages/AddTransaction"));
@@ -18,16 +18,20 @@ const Recurring = lazy(() => import("./pages/Recurring"));
 
 function PageLoader() {
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-volu-paper">
+    <div className="min-h-dvh flex flex-col items-center justify-center bg-volu-paper">
       <Loader2 className="w-8 h-8 animate-spin text-volu-emerald" />
     </div>
   );
 }
 
+function LazyPage({ children }) {
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
+}
+
 function Guard({ children }) {
   return (
     <ProtectedRoute>
-      <Suspense fallback={<PageLoader />}>{children}</Suspense>
+      <LazyPage>{children}</LazyPage>
     </ProtectedRoute>
   );
 }
@@ -38,9 +42,30 @@ function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Login />} />
-      <Route path="/privacy" element={<Privacy />} />
-      <Route path="/terms" element={<Terms />} />
-      <Route path="/faq" element={<Faq />} />
+      <Route
+        path="/privacy"
+        element={
+          <LazyPage>
+            <Privacy />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/terms"
+        element={
+          <LazyPage>
+            <Terms />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/faq"
+        element={
+          <LazyPage>
+            <Faq />
+          </LazyPage>
+        }
+      />
 
       <Route
         path="/dashboard"
