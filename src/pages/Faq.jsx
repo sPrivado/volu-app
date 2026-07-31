@@ -41,8 +41,8 @@ export default function Faq() {
         <h1 className="font-display text-3xl font-semibold mb-2">Preguntas frecuentes</h1>
         <p className="text-volu-muted text-sm mb-10">
           ¿No está tu duda? Escríbenos a{" "}
-          <a className="text-volu-emerald font-medium" href="mailto:hola@volu.app">
-            hola@volu.app
+          <a className="text-volu-emerald font-medium" href="mailto:gerenciavolu@gmail.com">
+            gerenciavolu@gmail.com
           </a>
           .
         </p>

@@ -60,7 +60,7 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
 
   const handleDeleteAccount = async () => {
     const ok = window.confirm(
-      "¿Eliminar tu cuenta? Se cerrará la sesión. Para borrar todos tus datos financieros, escríbenos a hola@volu.app o usa el panel de Supabase Auth.",
+      "¿Eliminar tu cuenta? Se cerrará la sesión. Para borrar todos tus datos financieros, escríbenos a gerenciavolu@gmail.com o usa el panel de Supabase Auth.",
     );
     if (!ok) return;
     setDeleting(true);
