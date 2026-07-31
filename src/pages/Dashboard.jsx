@@ -11,7 +11,7 @@ import {
   getCurrencySymbol,
   CURRENCY_KEY,
 } from "../lib/currency";
-import { checkAndProcessRecurring } from "../services/recurringService";
+import { checkAndProcessRecurring, countRecurringDueToday } from "../services/recurringService";
 import { getUserDisplayName } from "../lib/userDisplayName";
 import { ensureDefaultCategories } from "../lib/onboarding";
 import {
@@ -30,6 +30,8 @@ import {
   TrendingUp,
   TrendingDown,
   CircleHelp,
+  Copy,
+  CalendarRange,
 } from "lucide-react";
 import {
   AreaChart,
@@ -157,6 +159,7 @@ const Dashboard = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [userName, setUserName] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [activeTab, setActiveTab] = useState("resumen");
   const [confirmState, setConfirmState] = useState({ show: false, id: null });
   const [isEditingName, setIsEditingName] = useState(false);
@@ -167,10 +170,12 @@ const Dashboard = () => {
   const [editForm, setEditForm] = useState({
     amount: "",
     description: "",
+    notes: "",
     date: "",
     category_id: "",
   });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [showYearSummary, setShowYearSummary] = useState(false);
 
   const currentMonthStr = monthKey(currentDate);
   const prevMonthStr = monthKey(shiftMonth(currentDate, -1));
@@ -318,6 +323,17 @@ const Dashboard = () => {
               `${recurring.processed} movimiento(s) recurrente(s) registrados`,
             );
           }
+
+          const tipKey = `volu_recurring_tip_${new Date().toISOString().slice(0, 10)}`;
+          if (localStorage.getItem(tipKey) !== "1") {
+            const dueToday = await countRecurringDueToday();
+            if (dueToday > 0) {
+              notify.info(
+                `Hoy tocan ${dueToday} recurrente(s). Revisa en Recurrentes si algo no cuadra.`,
+              );
+              localStorage.setItem(tipKey, "1");
+            }
+          }
         }
 
         const { data: cats } = await supabase.from("categories").select("*");
@@ -429,6 +445,7 @@ const Dashboard = () => {
     setEditForm({
       amount: String(t.amount),
       description: t.description || "",
+      notes: t.notes || "",
       date: t.date,
       category_id: t.category_id,
     });
@@ -445,6 +462,7 @@ const Dashboard = () => {
         .update({
           amount: parseFloat(editForm.amount),
           description: editForm.description,
+          notes: editForm.notes?.trim() || null,
           date: editForm.date,
           category_id: editForm.category_id,
         })
@@ -460,12 +478,42 @@ const Dashboard = () => {
     }
   };
 
+  const duplicateTx = async (t) => {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const baseDesc = t.description || t.categories?.name || "Movimiento";
+      const description = / \(copia\)$/i.test(baseDesc)
+        ? baseDesc
+        : `${baseDesc} (copia)`;
+      const { error } = await supabase.from("transactions").insert([
+        {
+          user_id: user.id,
+          amount: t.amount,
+          description,
+          notes: t.notes || null,
+          date: today,
+          category_id: t.category_id,
+        },
+      ]);
+      if (error) throw error;
+      notify.success("Movimiento duplicado (hoy)");
+      await fetchTransactions();
+    } catch {
+      notify.error("No se pudo duplicar");
+    }
+  };
+
   const exportCsv = () => {
     const rows = [
-      ["fecha", "descripcion", "categoria", "tipo", "monto"],
+      ["fecha", "descripcion", "nota", "categoria", "tipo", "monto"],
       ...monthTransactions.map((t) => [
         t.date,
         `"${(t.description || "").replace(/"/g, '""')}"`,
+        `"${(t.notes || "").replace(/"/g, '""')}"`,
         t.categories?.name || "",
         t.categories?.type || "",
         t.amount,
@@ -482,17 +530,81 @@ const Dashboard = () => {
     notify.success("CSV exportado");
   };
 
+  const yearKey = String(currentDate.getFullYear());
+  const yearTransactions = useMemo(
+    () => transactions.filter((t) => (t.date || "").startsWith(yearKey)),
+    [transactions, yearKey],
+  );
+  const yearIncome = yearTransactions
+    .filter((t) => t.categories?.type === "income")
+    .reduce((s, t) => s + parseFloat(t.amount), 0);
+  const yearExpense = yearTransactions
+    .filter((t) => t.categories?.type === "expense")
+    .reduce((s, t) => s + parseFloat(t.amount), 0);
+
+  const exportCsvYear = () => {
+    const rows = [
+      ["fecha", "descripcion", "nota", "categoria", "tipo", "monto"],
+      ...yearTransactions.map((t) => [
+        t.date,
+        `"${(t.description || "").replace(/"/g, '""')}"`,
+        `"${(t.notes || "").replace(/"/g, '""')}"`,
+        t.categories?.name || "",
+        t.categories?.type || "",
+        t.amount,
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `volu-${yearKey}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify.success(`CSV ${yearKey} exportado`);
+  };
+
+  const categoryOptions = useMemo(() => {
+    const map = new Map();
+    for (const t of monthTransactions) {
+      if (t.category_id && t.categories?.name) {
+        map.set(t.category_id, t.categories.name);
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
+  }, [monthTransactions]);
+
   const listToRender = monthTransactions.filter((t) => {
     if (activeTab === "ingresos" && t.categories?.type !== "income")
       return false;
     if (activeTab === "gastos" && t.categories?.type !== "expense") return false;
+    if (categoryFilter && t.category_id !== categoryFilter) return false;
     const q = searchTerm.toLowerCase();
     if (!q) return true;
     return (
       (t.description || "").toLowerCase().includes(q) ||
+      (t.notes || "").toLowerCase().includes(q) ||
       (t.categories?.name || "").toLowerCase().includes(q)
     );
   });
+
+  const isSearchMiss =
+    (Boolean(searchTerm.trim()) || Boolean(categoryFilter)) &&
+    listToRender.length === 0;
+  const emptyFilterLabel = isSearchMiss
+    ? searchTerm.trim()
+      ? `Ningún resultado para “${searchTerm.trim()}”`
+      : "Ningún movimiento con ese filtro"
+    : activeTab === "ingresos"
+      ? "Sin ingresos este mes"
+      : activeTab === "gastos"
+        ? "Sin gastos este mes"
+        : "Sin movimientos este mes";
+  const emptyTip =
+    !isSearchMiss && activeTab === "resumen"
+      ? "Tip: registra uno a mano o escanea un recibo en Agregar."
+      : null;
 
   const focusBudget = budgetStatus[0] || null;
   const savingsAmount = monthlyIncome - monthlyExpense;
@@ -552,15 +664,6 @@ const Dashboard = () => {
 
   const card =
     "bg-white border border-volu-border rounded-2xl flex flex-col min-h-0 overflow-hidden shadow-[0_1px_2px_rgba(28,43,36,0.04)]";
-
-  const isSearchMiss = Boolean(searchTerm.trim()) && listToRender.length === 0;
-  const emptyFilterLabel = isSearchMiss
-    ? `Ningún resultado para “${searchTerm.trim()}”`
-    : activeTab === "ingresos"
-      ? "Sin ingresos este mes"
-      : activeTab === "gastos"
-        ? "Sin gastos este mes"
-        : "Sin movimientos este mes";
 
   return (
     <PageShell
@@ -660,6 +763,14 @@ const Dashboard = () => {
                 title="Exporta solo el mes seleccionado"
               >
                 <Download className="w-3.5 h-3.5" /> CSV del mes
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowYearSummary(true)}
+                title={`Resumen ${yearKey}`}
+              >
+                <CalendarRange className="w-3.5 h-3.5" /> Año {yearKey}
               </Button>
               <Link to="/add" className="hidden sm:block">
                 <Button size="sm" className="!px-4">
@@ -848,6 +959,19 @@ const Dashboard = () => {
                       className="bg-volu-paper border border-volu-border rounded-lg pl-8 pr-3 py-1.5 text-xs outline-none focus:border-volu-emerald w-32 sm:w-40"
                     />
                   </div>
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    aria-label="Filtrar por categoría"
+                    className="bg-volu-paper border border-volu-border rounded-lg px-2 py-1.5 text-xs outline-none focus:border-volu-emerald max-w-[10rem]"
+                  >
+                    <option value="">Todas las categorías</option>
+                    {categoryOptions.map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
                   <Link to="/add" className="hidden md:block">
                     <Button size="sm" variant="secondary">
                       <Plus className="w-3.5 h-3.5" /> Nuevo
@@ -875,14 +999,22 @@ const Dashboard = () => {
             {listToRender.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 border-t border-volu-border">
                 <p className="text-sm text-volu-muted">{emptyFilterLabel}</p>
+                {emptyTip ? (
+                  <p className="text-xs text-volu-muted/80 max-w-xs text-center">
+                    {emptyTip}
+                  </p>
+                ) : null}
                 {isSearchMiss ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="secondary"
-                    onClick={() => setSearchTerm("")}
+                    onClick={() => {
+                      setSearchTerm("");
+                      setCategoryFilter("");
+                    }}
                   >
-                    Limpiar búsqueda
+                    Limpiar filtros
                   </Button>
                 ) : (
                   <Link to="/add">
@@ -916,6 +1048,7 @@ const Dashboard = () => {
                           </p>
                           <p className="text-[11px] text-volu-ink/50 truncate">
                             {t.categories?.name || "Sin categoría"} · {t.date}
+                            {t.notes ? ` · ${t.notes}` : ""}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
@@ -927,6 +1060,13 @@ const Dashboard = () => {
                             {convert(parseFloat(t.amount)).toLocaleString()}
                           </p>
                           <div className="flex justify-end gap-0.5 mt-0.5">
+                            <button
+                              onClick={() => duplicateTx(t)}
+                              className="p-1 text-volu-muted hover:text-volu-emerald"
+                              aria-label="Duplicar"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               onClick={() => openEdit(t)}
                               className="p-1 text-volu-muted hover:text-volu-emerald"
@@ -984,6 +1124,11 @@ const Dashboard = () => {
                                 </div>
                                 <span className="truncate font-medium">
                                   {t.description || "—"}
+                                  {t.notes ? (
+                                    <span className="block text-[11px] font-normal text-volu-muted truncate">
+                                      {t.notes}
+                                    </span>
+                                  ) : null}
                                 </span>
                               </div>
                             </td>
@@ -1001,6 +1146,13 @@ const Dashboard = () => {
                             </td>
                             <td className="px-3 py-3">
                               <div className="flex justify-end gap-0.5 opacity-40 group-hover:opacity-100">
+                                <button
+                                  onClick={() => duplicateTx(t)}
+                                  className="p-1.5 text-volu-muted hover:text-volu-emerald"
+                                  aria-label="Duplicar"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
                                 <button
                                   onClick={() => openEdit(t)}
                                   className="p-1.5 text-volu-muted hover:text-volu-emerald"
@@ -1025,6 +1177,56 @@ const Dashboard = () => {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {showYearSummary && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-volu-ink/40 backdrop-blur-sm">
+          <div className="bg-volu-surface border border-volu-border rounded-3xl p-6 w-full max-w-md shadow-[var(--volu-shadow)]">
+            <div className="flex justify-between items-center mb-5">
+              <h3 className="font-display text-xl font-semibold">
+                Resumen {yearKey}
+              </h3>
+              <button
+                onClick={() => setShowYearSummary(false)}
+                className="p-2 rounded-full hover:bg-volu-paper"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-volu-muted">Ingresos</span>
+                <span className="font-mono font-semibold text-volu-emerald">
+                  {symbol}
+                  {convert(yearIncome).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-volu-muted">Gastos</span>
+                <span className="font-mono font-semibold text-volu-rose">
+                  {symbol}
+                  {convert(yearExpense).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4 border-t border-volu-border pt-3">
+                <span className="text-volu-muted">Balance</span>
+                <span
+                  className={`font-mono font-semibold ${yearIncome - yearExpense >= 0 ? "text-volu-emerald" : "text-volu-rose"}`}
+                >
+                  {symbol}
+                  {convert(yearIncome - yearExpense).toLocaleString()}
+                </span>
+              </div>
+              <p className="text-xs text-volu-muted pt-1">
+                {yearTransactions.length} movimiento(s) en {yearKey}
+              </p>
+              <Button className="w-full" onClick={exportCsvYear}>
+                <Download className="w-4 h-4" /> CSV del año
+              </Button>
+            </div>
           </div>
         </div>
       )}
@@ -1060,6 +1262,15 @@ const Dashboard = () => {
                 }
                 className="w-full bg-volu-paper border border-volu-border rounded-xl p-3 outline-none focus:border-volu-emerald"
                 placeholder="Descripción"
+              />
+              <textarea
+                value={editForm.notes}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, notes: e.target.value }))
+                }
+                rows={2}
+                className="w-full bg-volu-paper border border-volu-border rounded-xl p-3 outline-none focus:border-volu-emerald resize-none text-sm"
+                placeholder="Nota (opcional)"
               />
               <input
                 type="date"

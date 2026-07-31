@@ -60,6 +60,57 @@ test.describe("smoke autenticado", () => {
     expect(download.suggestedFilename()).toMatch(/\.csv$/i);
   });
 
+  test("filtro por categoría está en el dashboard", async ({ page }) => {
+    await expect(
+      page.getByLabel(/Filtrar por categoría/i),
+    ).toBeVisible();
+  });
+
+  test("resumen del año y CSV anual", async ({ page }) => {
+    const year = String(new Date().getFullYear());
+    await page.getByRole("button", { name: new RegExp(`Año ${year}`, "i") }).click();
+    await expect(page.getByRole("heading", { name: new RegExp(`Resumen ${year}`, "i") })).toBeVisible();
+    const downloadPromise = page.waitForEvent("download", { timeout: 10_000 });
+    await page.getByRole("button", { name: /CSV del año/i }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(new RegExp(`volu-${year}\\.csv`, "i"));
+  });
+
+  test("crear con nota y duplicar movimiento", async ({ page }) => {
+    const stamp = `E2E note ${Date.now()}`;
+    const note = `nota-${Date.now()}`;
+    await page.goto("/add");
+    await expect(page.getByRole("heading", { name: /Nuevo movimiento/i })).toBeVisible();
+
+    const chips = page.locator("div.grid.grid-cols-3 > button");
+    const loadDefaults = page.getByRole("button", { name: /Cargar predeterminadas/i });
+    await expect(chips.first().or(loadDefaults)).toBeVisible({ timeout: 15_000 });
+    if ((await chips.count()) === 0) {
+      await loadDefaults.click({ force: true });
+      await expect(chips.first()).toBeVisible({ timeout: 15_000 });
+    }
+
+    await page.getByPlaceholder("0").fill("42");
+    await page.getByPlaceholder(/¿En qué gastaste|¿De dónde viene/i).fill(stamp);
+    await page.getByPlaceholder(/Detalle extra que quieras recordar/i).fill(note);
+    await chips.first().click();
+    await page.getByRole("button", { name: /Guardar gasto|Guardar ingreso/i }).click();
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+    await expect
+      .poll(async () => page.getByText(stamp).count(), { timeout: 15_000 })
+      .toBeGreaterThan(0);
+
+    const row = page
+      .locator("li, tr")
+      .filter({ hasText: stamp })
+      .filter({ visible: true })
+      .first();
+    await row.getByRole("button", { name: /^Duplicar$/i }).click();
+    await expect
+      .poll(async () => page.getByText(`${stamp} (copia)`).count(), { timeout: 15_000 })
+      .toBeGreaterThan(0);
+  });
+
   test("página de recurrentes carga", async ({ page }) => {
     await page.goto("/recurring");
     await expect(page.getByText(/Recurrentes/i).first()).toBeVisible({ timeout: 10_000 });

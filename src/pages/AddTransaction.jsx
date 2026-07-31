@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "../services/supabase";
 import { useNavigate } from "react-router-dom";
 import {
@@ -22,6 +22,7 @@ import {
   ICON_MAP,
   SUGGESTED_CATS,
 } from "../lib/categoryIcons";
+import { sortCategoriesByUsage } from "../lib/categoryUsage";
 
 const AddTransaction = () => {
   const navigate = useNavigate();
@@ -31,10 +32,12 @@ const AddTransaction = () => {
   const [txType, setTxType] = useState("expense"); // expense | income
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [category, setCategory] = useState("");
   const [isRecurring, setIsRecurring] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [usageTxs, setUsageTxs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingDefaults, setLoadingDefaults] = useState(false);
@@ -42,7 +45,12 @@ const AddTransaction = () => {
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("help-circle");
 
-  const filteredCategories = categories.filter((c) => {
+  const rankedCategories = useMemo(
+    () => sortCategoriesByUsage(categories, usageTxs),
+    [categories, usageTxs],
+  );
+
+  const filteredCategories = rankedCategories.filter((c) => {
     const t = (c.type || "expense").toLowerCase();
     return t === txType || (txType === "expense" && !c.type);
   });
@@ -51,6 +59,7 @@ const AddTransaction = () => {
 
   useEffect(() => {
     fetchCategories();
+    fetchUsage();
   }, []);
 
   useEffect(() => {
@@ -68,6 +77,14 @@ const AddTransaction = () => {
     if (data && data.length === 0) {
       notify.info("Tip: carga las categorías por defecto para empezar rápido.");
     }
+  };
+
+  const fetchUsage = async () => {
+    const { data } = await supabase
+      .from("transactions")
+      .select("category_id")
+      .limit(500);
+    setUsageTxs(data || []);
   };
 
   const handleLoadDefaults = async () => {
@@ -258,6 +275,7 @@ const AddTransaction = () => {
         user_id: user.id,
         amount: parseFloat(amount),
         description: description || "Sin descripción",
+        notes: notes.trim() || null,
         date,
         category_id: category,
       };
@@ -378,6 +396,11 @@ const AddTransaction = () => {
                 <Plus className="w-3 h-3" /> Crear
               </button>
             </div>
+            {usageTxs.length > 0 ? (
+              <p className="text-[10px] text-volu-muted mb-2 ml-1">
+                Primero las que más usas
+              </p>
+            ) : null}
 
             <div className="grid grid-cols-3 gap-2">
               {filteredCategories.map((cat) => (
@@ -433,6 +456,19 @@ const AddTransaction = () => {
                     ? "¿De dónde viene este ingreso?"
                     : "¿En qué gastaste?"
                 }
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-volu-muted font-bold uppercase tracking-widest ml-1 mb-2 block">
+                Nota (opcional)
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+                className="w-full bg-volu-paper border border-volu-border rounded-xl p-4 text-sm outline-none focus:border-volu-emerald resize-none"
+                placeholder="Detalle extra que quieras recordar"
               />
             </div>
 

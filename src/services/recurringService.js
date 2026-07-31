@@ -87,3 +87,17 @@ export const checkAndProcessRecurring = async () => {
 
   return { processed: processedCount };
 };
+
+/** Soft tip: how many recurring rules fall on today's calendar day (1–28). */
+export async function countRecurringDueToday() {
+  const today = new Date();
+  const day = Math.min(today.getDate(), 28);
+
+  const { data: rules, error } = await supabase
+    .from("recurring_transactions")
+    .select("id, day_of_month, next_due_date, created_at");
+
+  if (error || !rules?.length) return 0;
+
+  return rules.filter((rule) => resolveDayOfMonth(rule) === day).length;
+}
