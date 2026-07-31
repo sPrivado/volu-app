@@ -591,8 +591,7 @@ const Landing = () => {
           </div>
         </div>
         <div className="border-t border-volu-border py-3 text-center text-xs text-volu-muted">
-          © {new Date().getFullYear()} Volu. · Exporta CSV del mes cuando
-          necesites el archivo.
+          © Volu. · Exporta CSV del mes cuando necesites el archivo.
         </div>
       </footer>
     </div>

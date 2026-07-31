@@ -13,11 +13,35 @@
 
 ## Auth / seguridad (manual en Supabase)
 
-- [ ] **Google OAuth** — Authentication → Providers → Google → Enable.
-  - Client ID + Secret de Google Cloud Console (OAuth 2.0).
-  - Redirect URI de Supabase: `https://<project-ref>.supabase.co/auth/v1/callback`
-  - Site URL: `https://volu-app.vercel.app`
-  - Redirect URLs: `https://volu-app.vercel.app/**` y `http://localhost:5173/**`
+### Google OAuth (activar para que “Continuar con Google” funcione)
+
+Proyecto: `arindbesqsbciavqdqqu`
+
+1. **Google Cloud Console** → [APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials)
+   - Crear proyecto (o usar uno existente) → **Create credentials → OAuth client ID**.
+   - Application type: **Web application**.
+   - Authorized JavaScript origins:
+     - `https://volu-app.vercel.app`
+     - `http://localhost:5173`
+   - Authorized redirect URIs (exacto):
+     - `https://arindbesqsbciavqdqqu.supabase.co/auth/v1/callback`
+   - Copia **Client ID** y **Client Secret**.
+
+2. **Supabase** → [Auth → Providers → Google](https://supabase.com/dashboard/project/arindbesqsbciavqdqqu/auth/providers?provider=Google)
+   - Enable Google.
+   - Pega Client ID y Client Secret → Save.
+
+3. **Supabase** → [URL Configuration](https://supabase.com/dashboard/project/arindbesqsbciavqdqqu/auth/url-configuration)
+   - Site URL: `https://volu-app.vercel.app`
+   - Redirect URLs (añadir si faltan):
+     - `https://volu-app.vercel.app/**`
+     - `https://volu-app.vercel.app/dashboard`
+     - `http://localhost:5173/**`
+     - `http://localhost:5173/dashboard`
+
+4. **Probar:** abre `/login` → Continuar con Google → debe volver a `/dashboard` autenticado.
+
+- [ ] Google OAuth configurado (checklist arriba)
 - [ ] **HaveIBeenPwned / leaked password protection** — requiere plan **Pro** de Auth.
   - Dashboard → Authentication → Providers / Attack Protection → enable “Leaked password protection”.
   - En Free queda OFF; documentado en `/beta` como límite conocido.
