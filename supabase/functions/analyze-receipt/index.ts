@@ -1,18 +1,34 @@
 // Supabase Edge Function: analyze-receipt
 // Deploy: supabase functions deploy analyze-receipt
 // Secret: supabase secrets set GEMINI_API_KEY=...
-// Free tier only — no billing required.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.93.3";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://volu-app.vercel.app",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+]);
 
-// Prefer models still open to new free-tier users (July 2026).
+const ALLOWED_MIME = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
+function corsHeaders(req: Request) {
+  const origin = req.headers.get("Origin") || "";
+  const allow = ALLOWED_ORIGINS.has(origin) ? origin : "https://volu-app.vercel.app";
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
+    Vary: "Origin",
+  };
+}
+
 const MODEL_CANDIDATES = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
@@ -22,8 +38,10 @@ const MODEL_CANDIDATES = [
 ];
 
 serve(async (req) => {
+  const headers = corsHeaders(req);
+
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers });
   }
 
   try {
@@ -31,7 +49,7 @@ serve(async (req) => {
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Missing Authorization" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -49,7 +67,7 @@ serve(async (req) => {
     if (userError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -59,7 +77,7 @@ serve(async (req) => {
         JSON.stringify({ error: "GEMINI_API_KEY not configured" }),
         {
           status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
@@ -70,12 +88,24 @@ serve(async (req) => {
         JSON.stringify({ error: "imageBase64 and mimeType required" }),
         {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
 
-    // ~4MB base64 ≈ large phone photo; reject bigger payloads early
+    const normalizedMime = String(mimeType).toLowerCase().split(";")[0].trim();
+    if (!ALLOWED_MIME.has(normalizedMime)) {
+      return new Response(
+        JSON.stringify({
+          error: "Formato no soportado. Usa JPG, PNG o WebP.",
+        }),
+        {
+          status: 415,
+          headers: { ...headers, "Content-Type": "application/json" },
+        },
+      );
+    }
+
     if (imageBase64.length > 5_500_000) {
       return new Response(
         JSON.stringify({
@@ -83,21 +113,31 @@ serve(async (req) => {
         }),
         {
           status: 413,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
 
     const DAILY_LIMIT = Number(Deno.env.get("RECEIPT_DAILY_LIMIT") || "20");
-    const dayStart = new Date();
-    dayStart.setUTCHours(0, 0, 0, 0);
-    const { count: scanCount, error: countError } = await supabase
-      .from("receipt_scans")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .gte("created_at", dayStart.toISOString());
+    const { data: claim, error: claimError } = await supabase.rpc(
+      "claim_receipt_scan",
+      { p_daily_limit: DAILY_LIMIT },
+    );
 
-    if (!countError && (scanCount ?? 0) >= DAILY_LIMIT) {
+    if (claimError) {
+      console.error("claim_receipt_scan", claimError);
+      return new Response(
+        JSON.stringify({
+          error: "No pudimos validar el límite de escaneos. Intenta de nuevo.",
+        }),
+        {
+          status: 500,
+          headers: { ...headers, "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    if (!claim?.ok) {
       return new Response(
         JSON.stringify({
           error:
@@ -105,12 +145,10 @@ serve(async (req) => {
         }),
         {
           status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
-
-    await supabase.from("receipt_scans").insert({ user_id: user.id });
 
     const promptBody = {
       contents: [
@@ -119,7 +157,12 @@ serve(async (req) => {
             {
               text: `Analiza esta factura/recibo. Responde SOLO con un JSON válido (sin markdown) con este formato: { "total": número, "descripcion": "texto corto", "fecha": "YYYY-MM-DD", "categoria_sugerida": "texto" }. Si no encuentras fecha usa hoy. Moneda: la del recibo.`,
             },
-            { inline_data: { mime_type: mimeType, data: imageBase64 } },
+            {
+              inline_data: {
+                mime_type: normalizedMime === "image/jpg" ? "image/jpeg" : normalizedMime,
+                data: imageBase64,
+              },
+            },
           ],
         },
       ],
@@ -127,7 +170,6 @@ serve(async (req) => {
 
     let data = null;
     let usedModel = "";
-    const attempts = [];
 
     for (const model of MODEL_CANDIDATES) {
       const geminiRes = await fetch(
@@ -153,9 +195,6 @@ serve(async (req) => {
         geminiDetail = await geminiRes.text();
       }
 
-      attempts.push({ model, status: geminiRes.status, detail: geminiDetail });
-
-      // Try next model if unavailable / not for new users / not found
       const retryable =
         geminiRes.status === 404 ||
         /no longer available|not found|not supported/i.test(geminiDetail);
@@ -170,7 +209,7 @@ serve(async (req) => {
           }),
           {
             status,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
+            headers: { ...headers, "Content-Type": "application/json" },
           },
         );
       }
@@ -184,7 +223,7 @@ serve(async (req) => {
         }),
         {
           status: 503,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
@@ -196,7 +235,7 @@ serve(async (req) => {
         }),
         {
           status: 422,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
@@ -213,22 +252,23 @@ serve(async (req) => {
         }),
         {
           status: 422,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
         },
       );
     }
 
     return new Response(JSON.stringify({ ...result, _model: usedModel }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
     });
   } catch (err) {
+    console.error(err);
     return new Response(
       JSON.stringify({
         error: "Algo falló al escanear. Intenta de nuevo en un momento.",
       }),
       {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       },
     );
   }

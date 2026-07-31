@@ -78,6 +78,14 @@ export default function Privacy() {
                 ubicación aproximada de red y tipos de cambio para mostrar otra
                 moneda. Esos servicios no reciben tu historial financiero.
               </li>
+              <li>
+                <strong className="text-volu-ink font-medium">
+                  Errores técnicos (opcional):
+                </strong>{" "}
+                si el monitoreo está activo, enviamos reportes anónimos de fallos
+                (sin tu historial financiero) a un servicio de diagnóstico para
+                estabilizar la app.
+              </li>
             </ul>
           </section>
 
@@ -125,8 +133,9 @@ export default function Privacy() {
             <p>
               Para prestar el servicio usamos proveedores de infraestructura
               (alojamiento, autenticación y base de datos), procesamiento de
-              imágenes con IA cuando escaneas un recibo, y servicios auxiliares
-              de ubicación o tipos de cambio. Tratan datos solo para esas
+              imágenes con IA cuando escaneas un recibo, servicios auxiliares
+              de ubicación o tipos de cambio, y —si está activado— monitoreo de
+              errores para detectar fallos. Tratan datos solo para esas
               funciones. Algunos pueden operar fuera de Colombia.
             </p>
             <p className="font-medium text-volu-ink">

@@ -46,7 +46,6 @@ export function setSentryUser(user) {
   }
   Sentry.setUser({
     id: user.id,
-    email: user.email || undefined,
   });
 }
 

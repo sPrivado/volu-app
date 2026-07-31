@@ -141,6 +141,13 @@ const AddTransaction = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowed.includes((file.type || "").toLowerCase())) {
+      notify.error("Formato no soportado. Usa JPG, PNG o WebP.");
+      e.target.value = "";
+      return;
+    }
+
     setAnalyzing(true);
     try {
       const base64Data = await new Promise((resolve, reject) => {
@@ -469,7 +476,7 @@ const AddTransaction = () => {
                 <input
                   type="file"
                   ref={fileInputRef}
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   onChange={handleImageUpload}
                 />

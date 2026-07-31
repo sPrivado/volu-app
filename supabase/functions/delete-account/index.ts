@@ -137,7 +137,7 @@ serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ ok: true, deletedUserId: user.id }),
+      JSON.stringify({ ok: true }),
       {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
