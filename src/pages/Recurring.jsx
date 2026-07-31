@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Plus, Trash2, RefreshCw } from "lucide-react";
+import { Loader2, Plus, Trash2, RefreshCw, Pencil, X } from "lucide-react";
 import { supabase } from "../services/supabase";
 import PageShell from "../components/ui/PageShell";
 import Button from "../components/ui/Button";
@@ -12,9 +12,12 @@ import { getUserDisplayName } from "../lib/userDisplayName";
 export default function Recurring() {
   const notify = useNotification();
   const [rows, setRows] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userName, setUserName] = useState("");
   const [confirmId, setConfirmId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
   const symbol = getCurrencySymbol(getDisplayCurrency());
 
   const load = async () => {
@@ -25,12 +28,16 @@ export default function Recurring() {
       } = await supabase.auth.getUser();
       if (user) setUserName(getUserDisplayName(user));
 
-      const { data, error } = await supabase
-        .from("recurring_transactions")
-        .select("*, categories(name, type)")
-        .order("day_of_month", { ascending: true });
+      const [{ data, error }, { data: cats }] = await Promise.all([
+        supabase
+          .from("recurring_transactions")
+          .select("*, categories(name, type)")
+          .order("day_of_month", { ascending: true }),
+        supabase.from("categories").select("id, name, type").order("name"),
+      ]);
       if (error) throw error;
       setRows(data || []);
+      setCategories(cats || []);
     } catch {
       notify.error("No se pudieron cargar los recurrentes");
     } finally {
@@ -56,6 +63,51 @@ export default function Recurring() {
     setRows((prev) => prev.filter((r) => r.id !== id));
   };
 
+  const openEdit = (row) => {
+    setEditing({
+      id: row.id,
+      description: row.description || "",
+      amount: String(row.amount ?? ""),
+      day_of_month: String(row.day_of_month ?? 1),
+      category_id: row.category_id || "",
+    });
+  };
+
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    if (!editing) return;
+    const amount = Number(editing.amount);
+    const day = Math.min(28, Math.max(1, Number(editing.day_of_month) || 1));
+    if (!amount || amount <= 0) {
+      notify.error("Monto inválido");
+      return;
+    }
+    if (!editing.category_id) {
+      notify.error("Elige una categoría");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from("recurring_transactions")
+        .update({
+          description: editing.description.trim() || null,
+          amount,
+          day_of_month: day,
+          category_id: editing.category_id,
+        })
+        .eq("id", editing.id);
+      if (error) throw error;
+      notify.success("Recurrente actualizado");
+      setEditing(null);
+      await load();
+    } catch {
+      notify.error("No se pudo guardar");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <PageShell userName={userName}>
       <ConfirmModal
@@ -65,6 +117,102 @@ export default function Recurring() {
         title="¿Eliminar recurrente?"
         message="Dejará de generarse automáticamente. Los movimientos ya creados no se borran."
       />
+
+      {editing ? (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-volu-ink/40 backdrop-blur-sm"
+            onClick={() => setEditing(null)}
+            aria-hidden
+          />
+          <form
+            onSubmit={saveEdit}
+            className="relative w-full max-w-md rounded-3xl border border-volu-border bg-volu-surface p-6 shadow-[var(--volu-shadow)] space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold">
+                Editar recurrente
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="p-2 rounded-full text-volu-muted hover:bg-volu-paper"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-widest text-volu-muted">
+                Descripción
+              </span>
+              <input
+                value={editing.description}
+                onChange={(e) =>
+                  setEditing((s) => ({ ...s, description: e.target.value }))
+                }
+                className="w-full rounded-xl border border-volu-border bg-volu-paper px-3 py-2.5 text-sm outline-none focus:border-volu-emerald"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-widest text-volu-muted">
+                Monto
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={editing.amount}
+                onChange={(e) =>
+                  setEditing((s) => ({ ...s, amount: e.target.value }))
+                }
+                className="w-full rounded-xl border border-volu-border bg-volu-paper px-3 py-2.5 text-sm outline-none focus:border-volu-emerald"
+                required
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-widest text-volu-muted">
+                Día del mes (1–28)
+              </span>
+              <input
+                type="number"
+                min="1"
+                max="28"
+                value={editing.day_of_month}
+                onChange={(e) =>
+                  setEditing((s) => ({ ...s, day_of_month: e.target.value }))
+                }
+                className="w-full rounded-xl border border-volu-border bg-volu-paper px-3 py-2.5 text-sm outline-none focus:border-volu-emerald"
+                required
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-widest text-volu-muted">
+                Categoría
+              </span>
+              <select
+                value={editing.category_id}
+                onChange={(e) =>
+                  setEditing((s) => ({ ...s, category_id: e.target.value }))
+                }
+                className="w-full rounded-xl border border-volu-border bg-volu-paper px-3 py-2.5 text-sm outline-none focus:border-volu-emerald"
+                required
+              >
+                <option value="">Selecciona…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.type === "income" ? "ingreso" : "gasto"})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" className="w-full" disabled={saving}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              Guardar
+            </Button>
+          </form>
+        </div>
+      ) : null}
 
       <div className="max-w-2xl mx-auto">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
@@ -77,7 +225,7 @@ export default function Recurring() {
             </h1>
             <p className="text-sm text-volu-muted mt-1 max-w-md">
               Sueldo, arriendo y suscripciones se registran solos el día que
-              elegiste. Aquí puedes revisarlos o borrarlos.
+              elegiste. Aquí puedes editarlos o borrarlos.
             </p>
           </div>
           <Link to="/add">
@@ -133,6 +281,14 @@ export default function Recurring() {
                     {symbol}
                     {Number(r.amount).toLocaleString("es-CO")}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(r)}
+                    className="p-2 text-volu-muted hover:text-volu-emerald rounded-lg"
+                    aria-label="Editar recurrente"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setConfirmId(r.id)}

@@ -1,6 +1,7 @@
 import Navbar from "../Navbar";
 import { useState, useEffect } from "react";
 import SettingsModal from "../SettingsModal";
+import BetaBanner from "../BetaBanner";
 
 export default function PageShell({
   children,
@@ -24,6 +25,7 @@ export default function PageShell({
         onOpenSettings={() => setShowSettings(true)}
         userName={userName}
       />
+      <BetaBanner />
       <main
         className={`
           flex-1 min-w-0 min-h-0

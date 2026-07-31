@@ -11,6 +11,8 @@ const DEFAULT_CATEGORIES = [
   { name: "Otros ingresos", icon: "wallet", type: "income" },
 ];
 
+export const ONBOARDING_DISMISS_KEY = "volu_onboarding_dismissed";
+
 /**
  * Seed default categories once for a brand-new account.
  */
@@ -32,4 +34,30 @@ export async function ensureDefaultCategories(supabase, userId) {
 
   const { error: insertError } = await supabase.from("categories").insert(rows);
   return { seeded: !insertError };
+}
+
+export function isOnboardingDismissed() {
+  if (typeof window === "undefined") return true;
+  return localStorage.getItem(ONBOARDING_DISMISS_KEY) === "1";
+}
+
+export function dismissOnboarding() {
+  localStorage.setItem(ONBOARDING_DISMISS_KEY, "1");
+}
+
+/**
+ * Progress for first-run checklist. Counts scoped by RLS to current user.
+ */
+export async function getOnboardingProgress(supabase) {
+  const [cats, txs, budgets] = await Promise.all([
+    supabase.from("categories").select("id", { count: "exact", head: true }),
+    supabase.from("transactions").select("id", { count: "exact", head: true }),
+    supabase.from("budgets").select("id", { count: "exact", head: true }),
+  ]);
+
+  return {
+    hasCategories: (cats.count ?? 0) > 0,
+    hasTransaction: (txs.count ?? 0) > 0,
+    hasBudget: (budgets.count ?? 0) > 0,
+  };
 }

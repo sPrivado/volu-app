@@ -16,8 +16,10 @@ import {
   Home,
   AlertCircle,
   RefreshCw,
+  MessageCircle,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
+import { feedbackMailto } from "../lib/support";
 
 const NAV_LINKS = [
   { to: "/dashboard", icon: BarChart3, label: "Dashboard" },
@@ -173,6 +175,14 @@ export default function Navbar({ onOpenSettings, userName = "" }) {
                   <Settings className="w-4 h-4" />
                 </button>
               )}
+              <a
+                href={feedbackMailto()}
+                className="p-2 text-volu-muted hover:text-volu-ink hover:bg-black/5 rounded-lg"
+                aria-label="Enviar feedback"
+                title="Feedback"
+              >
+                <MessageCircle className="w-4 h-4" />
+              </a>
               <div className="relative" ref={desktopNotifRef}>
                 <button
                   onClick={handleToggleNotifications}

@@ -1,4 +1,5 @@
 import { Link, Navigate } from "react-router-dom";
+import { useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   ArrowRight,
@@ -13,6 +14,7 @@ import Button from "../components/ui/Button";
 import ParticlesBackground from "../components/ParticlesBackground";
 import LandingProductShowcase from "../components/LandingProductShowcase";
 import SectionAtmosphere from "../components/SectionAtmosphere";
+import { captureUtmFromUrl } from "../lib/utm";
 
 const COMPARE_ROWS = [
   {
@@ -80,6 +82,10 @@ const BENEFITS = [
 
 const Landing = () => {
   const { user, loading } = useAuth();
+
+  useEffect(() => {
+    captureUtmFromUrl();
+  }, []);
 
   if (!loading && user) {
     return <Navigate to="/dashboard" replace />;
@@ -545,6 +551,9 @@ const Landing = () => {
             </a>
             <Link to="/faq" className="hover:text-volu-ink">
               FAQ
+            </Link>
+            <Link to="/beta" className="hover:text-volu-ink">
+              Beta
             </Link>
             <Link to="/privacy" className="hover:text-volu-ink">
               Privacidad

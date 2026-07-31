@@ -1,10 +1,20 @@
 import { useState, useEffect } from "react";
-import { X, Save, User, DollarSign, Loader2, Trash2 } from "lucide-react";
+import {
+  X,
+  Save,
+  User,
+  DollarSign,
+  Loader2,
+  Trash2,
+  Lock,
+  MessageCircle,
+} from "lucide-react";
 import { supabase } from "../services/supabase";
 import { useNotification } from "../context/NotificationContext";
 import Button from "./ui/Button";
 import { CURRENCY_KEY } from "../lib/currency";
 import { getUserDisplayName } from "../lib/userDisplayName";
+import { feedbackMailto } from "../lib/support";
 
 const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
   const notify = useNotification();
@@ -12,10 +22,15 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
   const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       loadSettings();
+      setPassword("");
+      setPassword2("");
     }
   }, [isOpen]);
 
@@ -58,6 +73,30 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
     }
   };
 
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (password.length < 8) {
+      notify.error("La contraseña debe tener al menos 8 caracteres");
+      return;
+    }
+    if (password !== password2) {
+      notify.error("Las contraseñas no coinciden");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      setPassword("");
+      setPassword2("");
+      notify.success("Contraseña actualizada");
+    } catch (err) {
+      notify.error(err.message || "No se pudo cambiar la contraseña");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   const handleDeleteAccount = async () => {
     const ok = window.confirm(
       "¿Eliminar tu cuenta de forma permanente?\n\nSe borrarán movimientos, categorías, presupuestos, metas, recurrentes y tu acceso. Esta acción no se puede deshacer.",
@@ -65,7 +104,7 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
     if (!ok) return;
 
     const typed = window.prompt(
-      'Para confirmar, escribe ELIMINAR (en mayúsculas):',
+      "Para confirmar, escribe ELIMINAR (en mayúsculas):",
     );
     if (typed !== "ELIMINAR") {
       notify.info("Eliminación cancelada");
@@ -183,7 +222,55 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
           </Button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-volu-border">
+        <form
+          onSubmit={handleChangePassword}
+          className="mt-8 pt-6 border-t border-volu-border space-y-3"
+        >
+          <p className="text-xs font-bold text-volu-muted uppercase tracking-widest flex items-center gap-2">
+            <Lock className="w-3 h-3" /> Cambiar contraseña
+          </p>
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Nueva contraseña (mín. 8)"
+            className="w-full bg-volu-paper border border-volu-border rounded-xl px-4 py-3 text-volu-ink outline-none focus:border-volu-emerald transition text-sm"
+          />
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={password2}
+            onChange={(e) => setPassword2(e.target.value)}
+            placeholder="Confirmar contraseña"
+            className="w-full bg-volu-paper border border-volu-border rounded-xl px-4 py-3 text-volu-ink outline-none focus:border-volu-emerald transition text-sm"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            className="w-full"
+            disabled={savingPassword || !password}
+          >
+            {savingPassword ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Lock className="w-4 h-4" />
+            )}
+            Actualizar contraseña
+          </Button>
+        </form>
+
+        <div className="mt-6 pt-6 border-t border-volu-border">
+          <a
+            href={feedbackMailto()}
+            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-volu-border text-sm font-semibold text-volu-ink hover:bg-volu-paper transition"
+          >
+            <MessageCircle className="w-4 h-4 text-volu-emerald" />
+            Enviar feedback (beta)
+          </a>
+        </div>
+
+        <div className="mt-6 pt-6 border-t border-volu-border">
           <p className="text-xs font-bold text-volu-rose uppercase tracking-widest mb-2">
             Zona sensible
           </p>

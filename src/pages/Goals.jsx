@@ -330,14 +330,17 @@ const Goals = () => {
           })}
 
           {goals.length === 0 && (
-            <div className="col-span-full py-20 text-center border border-dashed border-volu-border rounded-[32px] bg-volu-surface">
+            <div className="col-span-full py-20 text-center border border-dashed border-volu-border rounded-[32px] bg-volu-surface px-6">
               <Trophy className="w-16 h-16 text-volu-emerald/30 mx-auto mb-4" />
               <h3 className="text-xl font-medium text-volu-ink">
                 No tienes metas aún
               </h3>
-              <p className="text-volu-muted">
+              <p className="text-volu-muted mb-5">
                 Comienza a ahorrar para algo grande hoy mismo.
               </p>
+              <Button type="button" onClick={() => setShowModal(true)}>
+                Crear meta
+              </Button>
             </div>
           )}
         </div>

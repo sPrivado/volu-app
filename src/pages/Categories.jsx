@@ -313,9 +313,20 @@ const Categories = () => {
                   <CategoryRow key={cat.id} cat={cat} />
                 ))}
                 {expenseCats.length === 0 && (
-                  <p className="text-center text-volu-muted text-sm py-8">
-                    Sin categorías de gasto
-                  </p>
+                  <div className="text-center py-8 px-4 space-y-3">
+                    <p className="text-volu-muted text-sm">
+                      Sin categorías de gasto
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={loadDefaults}
+                      disabled={submitting}
+                    >
+                      <Sparkles className="w-4 h-4" /> Cargar sugerencias
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>
@@ -331,9 +342,20 @@ const Categories = () => {
                   <CategoryRow key={cat.id} cat={cat} />
                 ))}
                 {incomeCats.length === 0 && (
-                  <p className="text-center text-volu-muted text-sm py-8">
-                    Sin categorías de ingreso
-                  </p>
+                  <div className="text-center py-8 px-4 space-y-3">
+                    <p className="text-volu-muted text-sm">
+                      Sin categorías de ingreso
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={loadDefaults}
+                      disabled={submitting}
+                    >
+                      <Sparkles className="w-4 h-4" /> Cargar sugerencias
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>

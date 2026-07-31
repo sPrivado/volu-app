@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../services/supabase";
 import ConfirmModal from "../components/ConfirmModal";
+import OnboardingChecklist from "../components/OnboardingChecklist";
 import { useNotification } from "../context/NotificationContext";
 import PageShell from "../components/ui/PageShell";
 import Button from "../components/ui/Button";
@@ -552,8 +553,10 @@ const Dashboard = () => {
   const card =
     "bg-white border border-volu-border rounded-2xl flex flex-col min-h-0 overflow-hidden shadow-[0_1px_2px_rgba(28,43,36,0.04)]";
 
-  const emptyFilterLabel =
-    activeTab === "ingresos"
+  const isSearchMiss = Boolean(searchTerm.trim()) && listToRender.length === 0;
+  const emptyFilterLabel = isSearchMiss
+    ? `Ningún resultado para “${searchTerm.trim()}”`
+    : activeTab === "ingresos"
       ? "Sin ingresos este mes"
       : activeTab === "gastos"
         ? "Sin gastos este mes"
@@ -573,6 +576,7 @@ const Dashboard = () => {
         title="¿Eliminar?"
         message="Se borrará permanentemente."
       />
+      <OnboardingChecklist />
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center text-volu-muted">
@@ -871,11 +875,22 @@ const Dashboard = () => {
             {listToRender.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 border-t border-volu-border">
                 <p className="text-sm text-volu-muted">{emptyFilterLabel}</p>
-                <Link to="/add">
-                  <Button size="sm">
-                    <Plus className="w-4 h-4" /> Registrar
+                {isSearchMiss ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setSearchTerm("")}
+                  >
+                    Limpiar búsqueda
                   </Button>
-                </Link>
+                ) : (
+                  <Link to="/add">
+                    <Button size="sm">
+                      <Plus className="w-4 h-4" /> Registrar
+                    </Button>
+                  </Link>
+                )}
               </div>
             ) : (
               <>

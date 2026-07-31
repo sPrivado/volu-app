@@ -9,6 +9,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Faq = lazy(() => import("./pages/Faq"));
+const Beta = lazy(() => import("./pages/Beta"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Categories = lazy(() => import("./pages/Categories"));
 const AddTransaction = lazy(() => import("./pages/AddTransaction"));
@@ -63,6 +64,14 @@ function App() {
         element={
           <LazyPage>
             <Faq />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/beta"
+        element={
+          <LazyPage>
+            <Beta />
           </LazyPage>
         }
       />

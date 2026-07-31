@@ -9,6 +9,10 @@ test.describe("smoke autenticado", () => {
   test.skip(!hasCreds, "Define PLAYWRIGHT_TEST_EMAIL y PLAYWRIGHT_TEST_PASSWORD");
 
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("volu_onboarding_dismissed", "1");
+      localStorage.setItem("volu_beta_banner_dismissed", "1");
+    });
     await page.goto("/login");
     await page.getByLabel(/^Email$/i).fill(email);
     await page.getByLabel(/^Contraseña$/i).fill(password);
