@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import App from "./App.jsx";
 import { NotificationProvider } from "./context/NotificationContext.jsx";
+import PwaUpdateBanner from "./components/PwaUpdateBanner.jsx";
 import { initSentry, Sentry } from "./lib/sentry.js";
 
 initSentry();
@@ -47,6 +48,7 @@ createRoot(document.getElementById("root")).render(
         <AuthProvider>
           <NotificationProvider>
             <App />
+            <PwaUpdateBanner />
           </NotificationProvider>
         </AuthProvider>
       </BrowserRouter>

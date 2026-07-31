@@ -41,13 +41,40 @@ function resolveDayOfMonth(rule: Record<string, unknown>): number | null {
   return null;
 }
 
+function shouldRunThisPeriod(
+  rule: Record<string, unknown>,
+  dayOfMonth: number,
+  today: Date,
+) {
+  const currentDay = today.getDate();
+  const currentMonth = today.getMonth();
+  const currentYear = today.getFullYear();
+
+  if (currentDay < dayOfMonth) return false;
+
+  const lastRaw = rule.last_processed_date;
+  const lastDate =
+    typeof lastRaw === "string" && lastRaw
+      ? new Date(lastRaw + "T12:00:00")
+      : null;
+
+  if (!lastDate || Number.isNaN(lastDate.getTime())) return true;
+
+  const lastMonth = lastDate.getMonth();
+  const lastYear = lastDate.getFullYear();
+
+  return (
+    currentYear > lastYear ||
+    (currentYear === lastYear && currentMonth > lastMonth)
+  );
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    // CRON_SECRET is required in production — never leave this endpoint open.
     const cronSecret = Deno.env.get("CRON_SECRET");
     if (!cronSecret) {
       return new Response(
@@ -83,7 +110,6 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, serviceKey);
 
     const today = new Date();
-    const currentDay = today.getDate();
     const currentMonth = today.getMonth();
     const currentYear = today.getFullYear();
 
@@ -104,26 +130,7 @@ serve(async (req) => {
     for (const rule of rules || []) {
       const dayOfMonth = resolveDayOfMonth(rule);
       if (!dayOfMonth) continue;
-
-      const lastDate = rule.last_processed_date
-        ? new Date(rule.last_processed_date + "T12:00:00")
-        : null;
-
-      let shouldRun = false;
-      if (!lastDate || Number.isNaN(lastDate.getTime())) {
-        if (currentDay >= dayOfMonth) shouldRun = true;
-      } else {
-        const lastMonth = lastDate.getMonth();
-        const lastYear = lastDate.getFullYear();
-        if (
-          currentYear > lastYear ||
-          (currentYear === lastYear && currentMonth > lastMonth)
-        ) {
-          if (currentDay >= dayOfMonth) shouldRun = true;
-        }
-      }
-
-      if (!shouldRun) continue;
+      if (!shouldRunThisPeriod(rule, dayOfMonth, today)) continue;
 
       const dateString = toLocalISODate(
         currentYear,
@@ -131,37 +138,20 @@ serve(async (req) => {
         dayOfMonth,
       );
 
-      const { error: insertError } = await supabase.from("transactions").insert([
+      const { data: claimed, error: claimError } = await supabase.rpc(
+        "claim_recurring_run",
         {
-          user_id: rule.user_id,
-          amount: rule.amount,
-          description: `${rule.description} (Automático)`,
-          category_id: rule.category_id,
-          date: dateString,
+          p_rule_id: rule.id,
+          p_period_date: dateString,
         },
-      ]);
+      );
 
-      if (insertError) {
-        errors.push(`${rule.id}: ${insertError.message}`);
+      if (claimError) {
+        errors.push(`${rule.id}: ${claimError.message}`);
         continue;
       }
 
-      const { error: updateError } = await supabase
-        .from("recurring_transactions")
-        .update({
-          last_processed_date: dateString,
-          day_of_month: dayOfMonth,
-        })
-        .eq("id", rule.id);
-
-      if (updateError) {
-        await supabase
-          .from("recurring_transactions")
-          .update({ last_processed_date: dateString })
-          .eq("id", rule.id);
-      }
-
-      processed++;
+      if (claimed) processed++;
     }
 
     return new Response(
