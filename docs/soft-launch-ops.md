@@ -58,8 +58,10 @@ Proyecto: `arindbesqsbciavqdqqu`
 
 ## Deploy gate
 
+Prod se publica **solo por CLI** (smoke + `vercel --prod`). Los auto-deploys de Git están desactivados en `vercel.json` (`git.deploymentEnabled: false`) para evitar entradas “Blocked” duplicadas en el dashboard.
+
 ```bash
 npm run deploy:prod
 ```
 
-Smoke Playwright debe pasar (`npm run test:smoke`) antes de `deploy:prod`.
+Smoke Playwright debe pasar antes de `deploy:prod`.
