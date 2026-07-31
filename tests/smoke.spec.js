@@ -65,5 +65,6 @@ test.describe("smoke público", () => {
     await page.goto("/beta");
     await expect(page.getByRole("heading", { name: /guía de la beta/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /Crear cuenta/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Checklist de invite/i })).toBeVisible();
   });
 });
