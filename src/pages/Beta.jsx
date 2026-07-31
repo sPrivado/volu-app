@@ -141,7 +141,7 @@ export default function Beta() {
               to="/"
               className="inline-flex items-center gap-2 font-display text-lg font-semibold tracking-tight"
             >
-              <img src="/logo.svg" alt="" className="h-8 w-8 rounded-lg" />
+              <img src="/logo.svg" alt="Volu" className="h-8 w-8 rounded-lg" />
               Volu.
             </Link>
           </div>

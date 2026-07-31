@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../services/supabase";
-import { useNavigate, Link, useSearchParams, useLocation } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Loader2,
@@ -10,18 +10,74 @@ import {
   AlertCircle,
   CheckSquare,
   Square,
+  Eye,
+  EyeOff,
+  Check,
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import {
+  isValidEmail,
+  passwordChecks,
+  passwordStrength,
+} from "../lib/passwordStrength";
 
 const REMEMBER_KEY = "volu_remember_me";
+
+function PasswordToggle({ show, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="p-1.5 rounded-lg text-volu-muted hover:text-volu-ink"
+      aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
+    >
+      {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+    </button>
+  );
+}
+
+function StrengthMeter({ password }) {
+  const { score, label, checks } = passwordStrength(password);
+  if (!password) return null;
+  const bar =
+    score <= 1
+      ? "bg-volu-rose w-1/3"
+      : score === 2
+        ? "bg-amber-500 w-2/3"
+        : "bg-volu-emerald w-full";
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="h-1.5 rounded-full bg-volu-border overflow-hidden">
+        <div className={`h-full rounded-full transition-all ${bar}`} />
+      </div>
+      <p className="text-[11px] text-volu-muted">
+        Fortaleza: <span className="font-semibold text-volu-ink">{label}</span>
+      </p>
+      <ul className="grid grid-cols-1 gap-1 text-[11px]">
+        {[
+          [checks.length, "Al menos 8 caracteres"],
+          [checks.upper, "Una mayúscula"],
+          [checks.number, "Un número"],
+        ].map(([ok, text]) => (
+          <li
+            key={text}
+            className={`flex items-center gap-1.5 ${ok ? "text-volu-emerald" : "text-volu-muted"}`}
+          >
+            <Check className="w-3 h-3 shrink-0" aria-hidden />
+            {text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 const Login = () => {
   const navigate = useNavigate();
   const notify = useNotification();
   const [searchParams] = useSearchParams();
-  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,8 +88,8 @@ const Login = () => {
     return saved === null ? true : saved === "true";
   });
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
   const [isRegistering, setIsRegistering] = useState(() => {
-    if (location.pathname === "/register") return true;
     const mode = searchParams.get("mode") || searchParams.get("register");
     return mode === "register" || mode === "1" || mode === "true";
   });
@@ -42,6 +98,13 @@ const Login = () => {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [newPasswordError, setNewPasswordError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
 
   useEffect(() => {
     const {
@@ -58,6 +121,8 @@ const Login = () => {
   const switchMode = (registering) => {
     setIsRegistering(registering);
     setResetMode(false);
+    setEmailError("");
+    setPasswordError("");
     navigate(registering ? "/login?mode=register" : "/login", {
       replace: true,
     });
@@ -65,8 +130,6 @@ const Login = () => {
 
   const configureSessionStorage = (persist) => {
     localStorage.setItem(REMEMBER_KEY, String(persist));
-    // Supabase persists to localStorage by default. When "remember" is off,
-    // we clear session on tab close by also mirroring a session flag.
     if (persist) {
       sessionStorage.removeItem("volu_ephemeral_session");
     } else {
@@ -74,9 +137,35 @@ const Login = () => {
     }
   };
 
+  const validateEmailField = (value = email) => {
+    if (!value.trim()) {
+      setEmailError("Ingresa tu email");
+      return false;
+    }
+    if (!isValidEmail(value)) {
+      setEmailError("Email no válido");
+      return false;
+    }
+    setEmailError("");
+    return true;
+  };
+
+  const validatePasswordField = (value = password) => {
+    if (!value) {
+      setPasswordError("Ingresa tu contraseña");
+      return false;
+    }
+    if (isRegistering && value.length < 8) {
+      setPasswordError("Mínimo 8 caracteres");
+      return false;
+    }
+    setPasswordError("");
+    return true;
+  };
+
   const handlePasswordReset = async (e) => {
     e.preventDefault();
-    if (!email) return notify.error("Ingresa tu email");
+    if (!validateEmailField()) return;
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -94,12 +183,17 @@ const Login = () => {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      return notify.error("La contraseña debe tener al menos 6 caracteres");
+    const checks = passwordChecks(newPassword);
+    if (!checks.length || !checks.upper || !checks.number) {
+      setNewPasswordError("Cumple los 3 requisitos de fortaleza");
+      return;
     }
+    setNewPasswordError("");
     if (newPassword !== confirmPassword) {
-      return notify.error("Las contraseñas no coinciden");
+      setConfirmError("Las contraseñas no coinciden");
+      return;
     }
+    setConfirmError("");
     setLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({
@@ -118,8 +212,37 @@ const Login = () => {
     }
   };
 
+  const handleGoogle = async () => {
+    setOauthLoading(true);
+    try {
+      configureSessionStorage(true);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/dashboard`,
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      notify.error(error.message || "No se pudo iniciar con Google");
+      setOauthLoading(false);
+    }
+  };
+
   const handleAuth = async (e) => {
     e.preventDefault();
+    const emailOk = validateEmailField();
+    const passOk = validatePasswordField();
+    if (!emailOk || !passOk) return;
+
+    if (isRegistering) {
+      const checks = passwordChecks(password);
+      if (!checks.length || !checks.upper || !checks.number) {
+        setPasswordError("Cumple los 3 requisitos de fortaleza");
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
@@ -160,7 +283,6 @@ const Login = () => {
         if (error) throw error;
 
         if (!rememberMe) {
-          // Mark session as ephemeral; AuthContext clears on unload when set.
           sessionStorage.setItem("volu_ephemeral_session", "1");
         }
 
@@ -250,22 +372,43 @@ const Login = () => {
             <Input
               label="Nueva contraseña"
               icon={Lock}
-              type="password"
+              type={showNewPassword ? "text" : "password"}
               required
               autoComplete="new-password"
               placeholder="••••••••"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              error={newPasswordError}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                setNewPasswordError("");
+              }}
+              rightElement={
+                <PasswordToggle
+                  show={showNewPassword}
+                  onToggle={() => setShowNewPassword((v) => !v)}
+                />
+              }
             />
+            <StrengthMeter password={newPassword} />
             <Input
               label="Confirmar contraseña"
               icon={Lock}
-              type="password"
+              type={showConfirmPassword ? "text" : "password"}
               required
               autoComplete="new-password"
               placeholder="••••••••"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              error={confirmError}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                setConfirmError("");
+              }}
+              rightElement={
+                <PasswordToggle
+                  show={showConfirmPassword}
+                  onToggle={() => setShowConfirmPassword((v) => !v)}
+                />
+              }
             />
             <Button type="submit" disabled={loading} className="w-full mt-2">
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -282,7 +425,12 @@ const Login = () => {
               autoComplete="email"
               placeholder="nombre@ejemplo.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              error={emailError}
+              onBlur={() => validateEmailField()}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError("");
+              }}
             />
             <Button type="submit" disabled={loading} className="w-full mt-2">
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -297,101 +445,162 @@ const Login = () => {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleAuth} className="space-y-4">
-            {isRegistering && (
-              <div className="grid grid-cols-2 gap-4 animate-fade-in-up">
-                <Input
-                  label="Nombre"
-                  icon={User}
-                  type="text"
-                  required
-                  autoComplete="given-name"
-                  placeholder="Alex"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                />
-                <Input
-                  label="Apellido"
-                  type="text"
-                  required
-                  autoComplete="family-name"
-                  placeholder="Morgan"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                />
-              </div>
-            )}
-
-            <Input
-              label="Email"
-              icon={Mail}
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="nombre@ejemplo.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-
-            <Input
-              label="Contraseña"
-              icon={Lock}
-              type="password"
-              required
-              autoComplete={isRegistering ? "new-password" : "current-password"}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-
-            {isRegistering && (
-              <p className="text-[11px] text-volu-muted leading-relaxed">
-                Al crear cuenta aceptas los{" "}
-                <Link to="/terms" className="text-volu-emerald font-medium">
-                  Términos
-                </Link>{" "}
-                y la{" "}
-                <Link to="/privacy" className="text-volu-emerald font-medium">
-                  Privacidad
-                </Link>
-                .
-              </p>
-            )}
-
-            {!isRegistering && (
-              <div className="flex items-center justify-between mt-1">
-                <button
-                  type="button"
-                  onClick={() => setRememberMe(!rememberMe)}
-                  className="flex items-center gap-2 text-sm text-volu-muted hover:text-volu-ink transition"
-                >
-                  {rememberMe ? (
-                    <CheckSquare className="w-5 h-5 text-volu-emerald" />
-                  ) : (
-                    <Square className="w-5 h-5" />
-                  )}
-                  Recordar en este dispositivo
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setResetMode(true)}
-                  className="text-xs text-volu-muted hover:text-volu-emerald transition font-medium"
-                >
-                  ¿Olvidaste tu contraseña?
-                </button>
-              </div>
-            )}
-
-            <Button type="submit" disabled={loading} className="w-full mt-4">
-              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {loading
-                ? "Procesando..."
-                : isRegistering
-                  ? "Crear cuenta"
-                  : "Ingresar"}
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full mb-4"
+              disabled={oauthLoading || loading}
+              onClick={handleGoogle}
+            >
+              {oauthLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden>
+                  <path
+                    fill="#EA4335"
+                    d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.9-4.1 2.9-7 0-.7-.1-1.3-.2-1.9H12z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M6.6 14.3l-.8.6-2.4 1.9C5.1 19.5 8.3 21.5 12 21.5c2.4 0 4.4-.8 5.9-2.1l-3.1-2.4c-.8.6-1.9.9-2.8.9-2.2 0-4-1.5-4.7-3.5z"
+                  />
+                  <path
+                    fill="#4A90E2"
+                    d="M3.4 7.2C2.8 8.4 2.5 9.7 2.5 11s.3 2.6.9 3.8l3.2-2.5c-.2-.5-.3-1.1-.3-1.3s.1-.8.3-1.3L3.4 7.2z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M12 5.1c1.3 0 2.5.5 3.4 1.3l2.6-2.6C16.4 2.3 14.4 1.5 12 1.5 8.3 1.5 5.1 3.5 3.4 7.2l3.2 2.5C7.9 6.6 9.8 5.1 12 5.1z"
+                  />
+                </svg>
+              )}
+              Continuar con Google
             </Button>
-          </form>
+
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center" aria-hidden>
+                <div className="w-full border-t border-volu-border" />
+              </div>
+              <div className="relative flex justify-center text-xs">
+                <span className="bg-volu-paper px-3 text-volu-muted">o con email</span>
+              </div>
+            </div>
+
+            <form onSubmit={handleAuth} className="space-y-4">
+              {isRegistering && (
+                <div className="grid grid-cols-2 gap-4 animate-fade-in-up">
+                  <Input
+                    label="Nombre"
+                    icon={User}
+                    type="text"
+                    required
+                    autoComplete="given-name"
+                    placeholder="Alex"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                  />
+                  <Input
+                    label="Apellido"
+                    type="text"
+                    required
+                    autoComplete="family-name"
+                    placeholder="Morgan"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <Input
+                label="Email"
+                icon={Mail}
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="nombre@ejemplo.com"
+                value={email}
+                error={emailError}
+                onBlur={() => validateEmailField()}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError("");
+                }}
+              />
+
+              <Input
+                label="Contraseña"
+                icon={Lock}
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete={isRegistering ? "new-password" : "current-password"}
+                placeholder="••••••••"
+                value={password}
+                error={passwordError}
+                onBlur={() => validatePasswordField()}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setPasswordError("");
+                }}
+                rightElement={
+                  <PasswordToggle
+                    show={showPassword}
+                    onToggle={() => setShowPassword((v) => !v)}
+                  />
+                }
+              />
+
+              {isRegistering ? <StrengthMeter password={password} /> : null}
+
+              {isRegistering && (
+                <p className="text-[11px] text-volu-muted leading-relaxed">
+                  Al crear cuenta aceptas los{" "}
+                  <Link to="/terms" className="text-volu-emerald font-medium">
+                    Términos
+                  </Link>{" "}
+                  y la{" "}
+                  <Link to="/privacy" className="text-volu-emerald font-medium">
+                    Privacidad
+                  </Link>
+                  .
+                </p>
+              )}
+
+              {!isRegistering && (
+                <div className="flex items-center justify-between mt-1">
+                  <button
+                    type="button"
+                    onClick={() => setRememberMe(!rememberMe)}
+                    className="flex items-center gap-2 text-sm text-volu-muted hover:text-volu-ink transition"
+                  >
+                    {rememberMe ? (
+                      <CheckSquare className="w-5 h-5 text-volu-emerald" />
+                    ) : (
+                      <Square className="w-5 h-5" />
+                    )}
+                    Recordar en este dispositivo
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setResetMode(true)}
+                    className="text-xs text-volu-muted hover:text-volu-emerald transition font-medium"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
+              )}
+
+              <Button type="submit" disabled={loading} className="w-full mt-4">
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading
+                  ? "Procesando..."
+                  : isRegistering
+                    ? "Crear cuenta"
+                    : "Ingresar"}
+              </Button>
+            </form>
+          </>
         )}
 
         {!resetMode && !recoveryMode && (

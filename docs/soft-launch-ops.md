@@ -13,6 +13,11 @@
 
 ## Auth / seguridad (manual en Supabase)
 
+- [ ] **Google OAuth** — Authentication → Providers → Google → Enable.
+  - Client ID + Secret de Google Cloud Console (OAuth 2.0).
+  - Redirect URI de Supabase: `https://<project-ref>.supabase.co/auth/v1/callback`
+  - Site URL: `https://volu-app.vercel.app`
+  - Redirect URLs: `https://volu-app.vercel.app/**` y `http://localhost:5173/**`
 - [ ] **HaveIBeenPwned / leaked password protection** — requiere plan **Pro** de Auth.
   - Dashboard → Authentication → Providers / Attack Protection → enable “Leaked password protection”.
   - En Free queda OFF; documentado en `/beta` como límite conocido.
@@ -33,4 +38,4 @@
 npm run deploy:prod
 ```
 
-Smoke Playwright debe quedar 9/9 (o más si se añaden tests de `/beta`).
+Smoke Playwright debe pasar (`npm run test:smoke`) antes de `deploy:prod`.

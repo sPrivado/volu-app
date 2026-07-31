@@ -1,4 +1,16 @@
 {
+  "redirects": [
+    {
+      "source": "/signup",
+      "destination": "/login?mode=register",
+      "permanent": true
+    },
+    {
+      "source": "/register",
+      "destination": "/login?mode=register",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!robots\\.txt|sitemap\\.xml|.*\\..*).*)",

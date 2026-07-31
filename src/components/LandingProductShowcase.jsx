@@ -155,7 +155,7 @@ function DashboardUI({ variant }) {
     <div className="h-full flex bg-[#eef1ef] text-volu-ink overflow-hidden">
       <aside className="w-[22%] max-w-[140px] shrink-0 flex flex-col border-r border-volu-border bg-white p-2.5">
         <div className="flex items-center gap-1.5 mb-3 px-0.5">
-          <img src="/logo.svg" alt="" className="w-5 h-5 rounded" />
+          <img src="/logo.svg" alt="Volu" className="w-5 h-5 rounded" />
           <span className="font-display font-semibold text-xs">Volu.</span>
         </div>
         <nav className="flex flex-col gap-0.5 text-[11px] flex-1">

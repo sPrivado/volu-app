@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import JsonLd, { faqPageSchema } from "../components/JsonLd";
 
 const ITEMS = [
   {
@@ -31,6 +32,7 @@ const ITEMS = [
 export default function Faq() {
   return (
     <div className="min-h-dvh bg-volu-paper text-volu-ink">
+      <JsonLd id="volu-faq-jsonld" data={faqPageSchema(ITEMS)} />
       <div className="max-w-2xl mx-auto px-6 py-12">
         <Link
           to="/"
@@ -38,10 +40,15 @@ export default function Faq() {
         >
           <ArrowLeft className="w-4 h-4" /> Volver
         </Link>
-        <h1 className="font-display text-3xl font-semibold mb-2">Preguntas frecuentes</h1>
+        <h1 className="font-display text-3xl font-semibold mb-2">
+          Preguntas frecuentes
+        </h1>
         <p className="text-volu-muted text-sm mb-10">
           ¿No está tu duda? Escríbenos a{" "}
-          <a className="text-volu-emerald font-medium" href="mailto:gerenciavolu@gmail.com">
+          <a
+            className="text-volu-emerald font-medium"
+            href="mailto:gerenciavolu@gmail.com"
+          >
             gerenciavolu@gmail.com
           </a>
           .

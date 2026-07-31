@@ -46,6 +46,45 @@ test.describe("smoke público", () => {
     await expect(page.getByRole("heading", { name: /Crear cuenta/i })).toBeVisible();
   });
 
+  test("signup y register redirigen a crear cuenta", async ({ page }) => {
+    await page.goto("/signup");
+    await expect(page).toHaveURL(/\/login\?mode=register/);
+    await expect(page.getByRole("heading", { name: /Crear cuenta/i })).toBeVisible();
+
+    await page.goto("/register");
+    await expect(page).toHaveURL(/\/login\?mode=register/);
+    await expect(page.getByRole("heading", { name: /Crear cuenta/i })).toBeVisible();
+  });
+
+  test("login tiene mostrar contraseña y Google", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.getByRole("button", { name: /Continuar con Google/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Mostrar contraseña/i })).toBeVisible();
+    await page.getByLabel(/^Contraseña$/i).fill("Secret123");
+    await page.getByRole("button", { name: /Mostrar contraseña/i }).click();
+    await expect(page.getByLabel(/^Contraseña$/i)).toHaveAttribute("type", "text");
+  });
+
+  test("SEO head, JSON-LD home y FAQ", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://volu-app.vercel.app/",
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      "content",
+      "summary_large_image",
+    );
+    await expect
+      .poll(async () => page.locator('script#volu-home-jsonld').count())
+      .toBe(1);
+
+    await page.goto("/faq");
+    await expect
+      .poll(async () => page.locator('script#volu-faq-jsonld').count())
+      .toBe(1);
+  });
+
   test("rutas legales directas y mailto de soporte", async ({ page }) => {
     await page.goto("/privacy");
     await expect(page.getByRole("heading", { name: /privacidad/i })).toBeVisible();

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
@@ -42,7 +42,14 @@ function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Login />} />
+      <Route
+        path="/register"
+        element={<Navigate to="/login?mode=register" replace />}
+      />
+      <Route
+        path="/signup"
+        element={<Navigate to="/login?mode=register" replace />}
+      />
       <Route
         path="/privacy"
         element={

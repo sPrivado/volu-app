@@ -1,5 +1,5 @@
 import { Link, Navigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   ArrowRight,
@@ -8,13 +8,34 @@ import {
   Camera,
   RefreshCw,
   Check,
+  X,
+  Menu,
   Play,
 } from "lucide-react";
 import Button from "../components/ui/Button";
 import ParticlesBackground from "../components/ParticlesBackground";
 import LandingProductShowcase from "../components/LandingProductShowcase";
 import SectionAtmosphere from "../components/SectionAtmosphere";
+import JsonLd, {
+  organizationSchema,
+  softwareApplicationSchema,
+} from "../components/JsonLd";
 import { captureUtmFromUrl } from "../lib/utm";
+
+const HOME_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    (({ "@context": _c, ...rest }) => rest)(organizationSchema()),
+    (({ "@context": _c, ...rest }) => rest)(softwareApplicationSchema()),
+  ],
+};
+
+const NAV_LINKS = [
+  { href: "#comparar", label: "Por qué Volu" },
+  { href: "#producto", label: "Producto" },
+  { href: "#funciones", label: "Cómo funciona" },
+  { href: "#precios", label: "Precios" },
+];
 
 const COMPARE_ROWS = [
   {
@@ -82,6 +103,7 @@ const BENEFITS = [
 
 const Landing = () => {
   const { user, loading } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     captureUtmFromUrl();
@@ -93,10 +115,11 @@ const Landing = () => {
 
   return (
     <div className="relative min-h-screen flex flex-col bg-volu-paper text-volu-ink">
+      <JsonLd id="volu-home-jsonld" data={HOME_JSON_LD} />
       <ParticlesBackground />
 
       <nav className="absolute top-0 left-0 right-0 z-20">
-        <div className="w-full max-w-6xl mx-auto px-6 py-5 flex justify-between items-center">
+        <div className="w-full max-w-6xl mx-auto px-6 py-4 flex justify-between items-center gap-3">
         <a
           href="#inicio"
           className="font-display text-2xl font-semibold tracking-tight flex items-center gap-3"
@@ -105,37 +128,54 @@ const Landing = () => {
           Volu.
         </a>
         <div className="hidden sm:flex items-center gap-4 md:gap-8 text-sm font-medium text-volu-muted">
-          <a href="#comparar" className="hover:text-volu-ink transition">
-            Por qué Volu
-          </a>
-          <a href="#producto" className="hover:text-volu-ink transition">
-            Producto
-          </a>
-          <a
-            href="#funciones"
-            className="hidden md:inline hover:text-volu-ink transition"
-          >
-            Cómo funciona
-          </a>
-          <a href="#precios" className="hover:text-volu-ink transition">
-            Precios
-          </a>
+          {NAV_LINKS.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              className={`hover:text-volu-ink transition ${l.href === "#funciones" ? "hidden md:inline" : ""}`}
+            >
+              {l.label}
+            </a>
+          ))}
         </div>
-        <div className="flex gap-3 items-center">
+        <div className="flex gap-2 sm:gap-3 items-center">
+          <button
+            type="button"
+            className="sm:hidden inline-flex items-center justify-center min-h-11 min-w-11 rounded-xl text-volu-muted hover:text-volu-ink hover:bg-white/50"
+            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
           <Link
             to="/login"
-            className="text-sm font-medium text-volu-muted hover:text-volu-ink transition"
+            className="inline-flex items-center justify-center min-h-11 px-3 sm:px-4 text-sm font-medium text-volu-muted hover:text-volu-ink transition rounded-xl"
           >
             Iniciar sesión
           </Link>
           <Link to="/login?mode=register">
-            <Button size="sm" className="group">
+            <Button size="sm" className="group !min-h-11 !px-4 !py-2.5 !text-sm">
               Crear cuenta
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </Button>
           </Link>
         </div>
         </div>
+        {menuOpen ? (
+          <div className="sm:hidden border-t border-volu-border/60 bg-volu-paper/95 backdrop-blur-md px-6 py-3 flex flex-col gap-1">
+            {NAV_LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                className="min-h-11 flex items-center text-sm font-medium text-volu-ink"
+                onClick={() => setMenuOpen(false)}
+              >
+                {l.label}
+              </a>
+            ))}
+          </div>
+        ) : null}
       </nav>
 
       <main className="flex-1 flex flex-col relative z-10 w-full">
@@ -187,7 +227,7 @@ const Landing = () => {
                       La hoja de cálculo es potente
                     </span>
                     <span
-                      className="block text-2xl md:text-4xl text-volu-emerald leading-snug animate-hero-line"
+                      className="block text-xl sm:text-2xl md:text-4xl text-volu-emerald leading-tight text-balance animate-hero-line"
                       style={{ animationDelay: "0.28s" }}
                     >
                       Volu hace que la uses todos los días
@@ -216,14 +256,11 @@ const Landing = () => {
                       <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                     </Button>
                   </Link>
-                  <a href="#producto">
-                    <Button
-                      size="lg"
-                      variant="secondary"
-                      className="w-full sm:w-auto !px-7 !py-3.5 text-base bg-white/70 border-volu-border"
-                    >
-                      <Play className="w-4 h-4" /> Ver cómo funciona
-                    </Button>
+                  <a
+                    href="#producto"
+                    className="inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-11 px-5 text-sm font-medium text-volu-ink/70 hover:text-volu-emerald transition"
+                  >
+                    <Play className="w-4 h-4 opacity-70" /> Ver cómo funciona
                   </a>
                 </div>
               </div>
@@ -326,56 +363,44 @@ const Landing = () => {
               </p>
             </header>
 
-            {/* Móvil: comparación lado a lado, más clara */}
-            <div className="md:hidden space-y-4">
+            {/* Comparación: tarjetas check/x en todos los viewports */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {COMPARE_ROWS.map((row) => (
                 <div
                   key={row.situation}
-                  className="rounded-2xl border border-volu-border bg-volu-paper/80 overflow-hidden"
+                  className="rounded-2xl border border-volu-border bg-volu-surface overflow-hidden"
                 >
-                  <p className="px-4 py-2.5 text-sm font-semibold text-volu-ink border-b border-volu-border bg-white/40">
+                  <p className="px-4 py-3 text-sm font-semibold text-volu-ink border-b border-volu-border bg-volu-paper/50">
                     {row.situation}
                   </p>
-                  <div className="grid grid-cols-2 divide-x divide-volu-border">
-                    <div className="p-3">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-volu-muted mb-1.5">
-                        La hoja
-                      </p>
-                      <p className="text-xs text-volu-ink/65 leading-snug">
-                        {row.sheet}
-                      </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-volu-border">
+                    <div className="p-4 flex gap-2.5">
+                      <span className="mt-0.5 w-5 h-5 rounded-full bg-volu-border/80 text-volu-muted flex items-center justify-center shrink-0">
+                        <X className="w-3 h-3" aria-hidden />
+                      </span>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-volu-muted mb-1">
+                          La hoja
+                        </p>
+                        <p className="text-sm text-volu-ink/65 leading-snug">
+                          {row.sheet}
+                        </p>
+                      </div>
                     </div>
-                    <div className="p-3 bg-volu-emerald-soft/40">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-volu-emerald mb-1.5">
-                        Volu
-                      </p>
-                      <p className="text-xs text-volu-ink font-medium leading-snug">
-                        {row.volu}
-                      </p>
+                    <div className="p-4 flex gap-2.5 bg-volu-emerald-soft/30">
+                      <span className="mt-0.5 w-5 h-5 rounded-full bg-volu-emerald text-white flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3" aria-hidden />
+                      </span>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-volu-emerald mb-1">
+                          Volu
+                        </p>
+                        <p className="text-sm text-volu-ink font-medium leading-snug">
+                          {row.volu}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="hidden md:block rounded-2xl bg-volu-paper/80 border border-volu-border px-6 py-2 shadow-sm">
-              <div className="grid grid-cols-[1.1fr_1fr_1fr] gap-x-6 py-3 border-b border-volu-border text-[11px] uppercase tracking-wider text-volu-ink/55 font-semibold">
-                <span>Situación</span>
-                <span>Hoja de cálculo</span>
-                <span className="text-volu-emerald">Volu</span>
-              </div>
-              {COMPARE_ROWS.map((row) => (
-                <div
-                  key={row.situation}
-                  className="grid grid-cols-[1.1fr_1fr_1fr] gap-x-6 py-5 border-b border-volu-border/60 last:border-0 text-sm"
-                >
-                  <p className="font-semibold text-volu-ink pr-2">
-                    {row.situation}
-                  </p>
-                  <p className="text-volu-ink/60 leading-snug">{row.sheet}</p>
-                  <p className="text-volu-ink leading-snug font-medium">
-                    {row.volu}
-                  </p>
                 </div>
               ))}
             </div>
@@ -454,7 +479,7 @@ const Landing = () => {
                 <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight mb-4 text-volu-paper">
                   De la hoja de cálculo a decisiones en minutos
                 </h2>
-                <p className="text-volu-paper/70 leading-relaxed">
+                <p className="text-volu-paper/90 leading-relaxed">
                   Volu reemplaza el caos de anotar gastos a mano con un flujo
                   simple: registra, categoriza y entiende tu mes.
                 </p>
@@ -469,7 +494,7 @@ const Landing = () => {
                       <p className="font-semibold mb-0.5 text-volu-paper">
                         {b.title}
                       </p>
-                      <p className="text-sm text-volu-paper/65">{b.body}</p>
+                      <p className="text-sm text-volu-paper/85">{b.body}</p>
                     </div>
                   </li>
                 ))}
@@ -539,8 +564,7 @@ const Landing = () => {
       <footer className="border-t border-volu-border bg-volu-surface">
         <div className="max-w-6xl mx-auto px-6 py-8 flex flex-col md:flex-row justify-between gap-4">
           <div className="font-display text-lg font-semibold flex items-center gap-2">
-            <img src="/logo.svg" alt="" className="w-7 h-7 rounded-lg" />
-            Volu.
+            <img src="/logo.svg" alt="Volu" className="w-7 h-7 rounded-lg" />
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-volu-muted">
             <a href="#producto" className="hover:text-volu-ink">
