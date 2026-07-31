@@ -301,9 +301,9 @@ const Login = () => {
 
   if (needsVerification) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-volu-paper text-volu-ink p-4 relative overflow-hidden">
+      <div className="min-h-dvh flex flex-col justify-center bg-volu-paper text-volu-ink p-4 relative overflow-x-clip overflow-y-auto">
         <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[70vw] h-[40vw] bg-volu-emerald/15 rounded-full blur-[90px]" />
-        <div className="w-full max-w-md bg-volu-surface border border-volu-border p-8 rounded-3xl text-center relative z-10 shadow-[var(--volu-shadow)] animate-fade-in-up">
+        <div className="w-full max-w-md mx-auto bg-volu-surface border border-volu-border p-8 rounded-3xl text-center relative z-10 shadow-[var(--volu-shadow)] animate-fade-in-up">
           <div className="w-16 h-16 bg-volu-emerald-soft text-volu-emerald rounded-full flex items-center justify-center mx-auto mb-6">
             <Mail className="w-8 h-8" />
           </div>
@@ -329,23 +329,23 @@ const Login = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-volu-paper text-volu-ink p-4 relative overflow-hidden">
+    <div className="min-h-dvh flex flex-col justify-start sm:justify-center bg-volu-paper text-volu-ink px-4 pt-16 pb-10 sm:py-10 relative overflow-x-clip overflow-y-auto">
       <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[70vw] h-[40vw] bg-volu-emerald/15 rounded-full blur-[90px] pointer-events-none" />
 
       <Link
         to="/"
-        className="absolute top-8 left-8 flex items-center gap-2 text-volu-muted hover:text-volu-ink transition text-sm font-medium z-20 group"
+        className="absolute top-5 left-4 sm:top-8 sm:left-8 flex items-center gap-2 text-volu-muted hover:text-volu-ink transition text-sm font-medium z-20 group min-h-11"
       >
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-        <span className="hidden sm:inline">Volver al inicio</span>
+        <span className="sm:inline">Volver</span>
       </Link>
 
-      <div className="w-full max-w-md relative z-10 animate-fade-in-up">
-        <div className="text-center mb-8">
+      <div className="w-full max-w-md mx-auto relative z-10 animate-fade-in-up">
+        <div className="text-center mb-6 sm:mb-8">
           <img
             src="/logo.svg"
             alt="Volu Logo"
-            className="w-12 h-12 mx-auto mb-5 rounded-2xl"
+            className="w-12 h-12 mx-auto mb-4 sm:mb-5 rounded-2xl"
           />
           <h2 className="font-display text-3xl font-semibold tracking-tight mb-2">
             {recoveryMode
@@ -449,7 +449,7 @@ const Login = () => {
             <Button
               type="button"
               variant="secondary"
-              className="w-full mb-4"
+              className="w-full mb-4 !min-h-12 shrink-0"
               disabled={oauthLoading || loading}
               onClick={handleGoogle}
             >
