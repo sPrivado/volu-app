@@ -65,6 +65,14 @@ test.describe("smoke público", () => {
     await expect(page.getByLabel(/^Contraseña$/i)).toHaveAttribute("type", "text");
   });
 
+  test("Google visible en móvil al crear cuenta", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto("/login?mode=register");
+    const google = page.getByRole("button", { name: /Continuar con Google/i });
+    await expect(google).toBeVisible();
+    await expect(google).toBeInViewport();
+  });
+
   test("SEO head, JSON-LD home y FAQ", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
