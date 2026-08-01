@@ -149,17 +149,17 @@ const Budgets = () => {
         message="Se eliminará el presupuesto de esta categoría."
       />
 
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-6 md:mb-10 gap-4">
         <div>
-          <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-volu-ink mb-2">
+          <h1 className="font-display text-2xl md:text-5xl font-semibold tracking-tight text-volu-ink mb-1.5 md:mb-2">
             Presupuestos
           </h1>
-          <p className="text-volu-muted text-sm md:text-base">
-            Define tus límites y mantén el control.
+          <p className="text-volu-muted text-sm md:text-base max-w-md">
+            Tope mensual por categoría. Ves cuánto llevas gastado vs el límite.
           </p>
         </div>
-        <Button size="lg" onClick={openNew}>
-          <Plus className="w-4 h-4" /> Nuevo Límite
+        <Button size="lg" className="w-full sm:w-auto shrink-0" onClick={openNew}>
+          <Plus className="w-4 h-4" /> Nuevo límite
         </Button>
       </div>
 
@@ -168,10 +168,11 @@ const Budgets = () => {
           <Loader2 className="animate-spin text-volu-emerald w-8 h-8" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           {budgets.map((b) => {
             const spent = spending[b.category_id] || 0;
             const limit = parseFloat(b.amount_limit);
+            const remaining = Math.max(limit - spent, 0);
             const percentRaw = (spent / limit) * 100;
             const percent = Math.min(percentRaw, 100);
             const isOver = spent > limit;
@@ -183,33 +184,33 @@ const Budgets = () => {
             return (
               <div
                 key={b.id}
-                className={`p-6 rounded-[32px] bg-volu-surface border transition-all duration-300 group relative overflow-hidden shadow-[var(--volu-shadow)] ${
+                className={`p-4 md:p-6 rounded-2xl md:rounded-[32px] bg-volu-surface border transition-all duration-300 group relative overflow-hidden shadow-[var(--volu-shadow)] ${
                   isOver
                     ? "border-rose-200 bg-rose-50/30"
                     : "border-volu-border hover:border-volu-emerald/30"
                 }`}
               >
-                <div className="flex justify-between items-start mb-6 relative z-10">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center border border-volu-border bg-volu-emerald-soft text-volu-emerald">
+                <div className="flex justify-between items-start mb-4 md:mb-6 relative z-10 gap-3">
+                  <div className="flex items-center gap-3 md:gap-4 min-w-0">
+                    <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl flex items-center justify-center border border-volu-border bg-volu-emerald-soft text-volu-emerald shrink-0">
                       <CategoryIcon
                         iconKey={b.categories?.icon}
                         name={b.categories?.name}
-                        className="w-6 h-6"
+                        className="w-5 h-5 md:w-6 md:h-6"
                       />
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-lg text-volu-ink leading-tight">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-base md:text-lg text-volu-ink leading-tight truncate">
                         {b.categories?.name}
                       </h3>
-                      <div className="text-xs text-volu-muted font-mono mt-1">
-                        Meta: {currencySymbol}
+                      <div className="text-xs text-volu-muted font-mono mt-0.5">
+                        Límite: {currencySymbol}
                         {limit.toLocaleString()}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-volu-paper rounded-xl border border-volu-border p-1">
+                  <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-volu-paper rounded-xl border border-volu-border p-1 shrink-0">
                     <button
                       onClick={() => openEdit(b)}
                       className="p-2 hover:bg-volu-emerald-soft rounded-lg text-volu-muted hover:text-volu-emerald transition"
@@ -225,17 +226,17 @@ const Budgets = () => {
                   </div>
                 </div>
 
-                <div className="relative h-3 bg-volu-paper rounded-full overflow-hidden mb-4 border border-volu-border">
+                <div className="relative h-2.5 md:h-3 bg-volu-paper rounded-full overflow-hidden mb-3 md:mb-4 border border-volu-border">
                   <div
                     className={`absolute top-0 left-0 h-full rounded-full ${barColor} transition-all duration-1000 ease-out`}
                     style={{ width: `${percent}%` }}
                   />
                 </div>
 
-                <div className="flex justify-between items-end relative z-10">
-                  <div>
+                <div className="flex justify-between items-end relative z-10 gap-3">
+                  <div className="min-w-0">
                     <span
-                      className={`text-2xl font-mono font-medium tracking-tighter ${
+                      className={`text-xl md:text-2xl font-mono font-medium tracking-tighter tabular-nums ${
                         isOver ? "text-volu-rose" : "text-volu-ink"
                       }`}
                     >
@@ -245,9 +246,15 @@ const Budgets = () => {
                     <span className="text-[10px] text-volu-muted uppercase font-bold ml-2">
                       Gastado
                     </span>
+                    {!isOver ? (
+                      <p className="text-xs text-volu-muted mt-1">
+                        Quedan {currencySymbol}
+                        {remaining.toLocaleString()}
+                      </p>
+                    ) : null}
                   </div>
                   <div
-                    className={`px-2 py-1 rounded-lg text-xs font-bold ${
+                    className={`px-2 py-1 rounded-lg text-xs font-bold tabular-nums shrink-0 ${
                       isOver
                         ? "bg-rose-50 text-volu-rose border border-rose-200"
                         : "bg-volu-paper text-volu-muted border border-volu-border"
@@ -258,7 +265,7 @@ const Budgets = () => {
                 </div>
 
                 {isOver && (
-                  <div className="mt-4 flex items-center gap-2 text-volu-rose text-xs bg-rose-50 border border-rose-200 p-3 rounded-xl">
+                  <div className="mt-3 md:mt-4 flex items-center gap-2 text-volu-rose text-xs bg-rose-50 border border-rose-200 p-3 rounded-xl">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>
                       Has excedido el límite por{" "}
@@ -276,17 +283,18 @@ const Budgets = () => {
           {budgets.length === 0 && (
             <button
               type="button"
-              className="col-span-1 md:col-span-2 py-24 text-center border border-dashed border-volu-border rounded-[32px] text-volu-muted bg-volu-surface hover:bg-volu-emerald-soft/30 hover:border-volu-emerald/30 transition cursor-pointer"
+              className="col-span-1 md:col-span-2 py-16 md:py-24 text-center border border-dashed border-volu-border rounded-2xl md:rounded-[32px] text-volu-muted bg-volu-surface hover:bg-volu-emerald-soft/30 hover:border-volu-emerald/30 transition cursor-pointer px-6"
               onClick={openNew}
             >
-              <div className="w-16 h-16 bg-volu-emerald-soft rounded-full flex items-center justify-center mx-auto mb-4 border border-volu-emerald/20 text-volu-emerald">
+              <div className="w-14 h-14 md:w-16 md:h-16 bg-volu-emerald-soft rounded-full flex items-center justify-center mx-auto mb-4 border border-volu-emerald/20 text-volu-emerald">
                 <TrendingUp className="w-6 h-6" />
               </div>
-              <p className="text-lg font-medium text-volu-ink">
-                Sin presupuestos activos
+              <p className="font-semibold text-volu-ink mb-1">
+                Sin presupuestos aún
               </p>
-              <p className="text-sm mt-2">
-                Define topes de gasto para empezar a ahorrar.
+              <p className="text-sm max-w-sm mx-auto">
+                Elige una categoría (ej. Streaming) y un tope del mes. Volu suma
+                tus gastos ahí.
               </p>
             </button>
           )}

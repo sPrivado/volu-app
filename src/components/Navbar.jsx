@@ -314,7 +314,7 @@ export default function Navbar({ onOpenSettings, userName = "" }) {
           </button>
         </div>
         <MobileNavItem to="/goals" icon={Target} label="Metas" />
-        <MobileNavItem to="/categories" icon={LayoutGrid} label="Categorías" />
+        <MobileNavItem to="/recurring" icon={RefreshCw} label="Recurrentes" />
       </nav>
     </>
   );

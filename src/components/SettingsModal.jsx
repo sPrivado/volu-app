@@ -10,6 +10,7 @@ import {
   Lock,
   MessageCircle,
   Smartphone,
+  LayoutGrid,
 } from "lucide-react";
 import { supabase } from "../services/supabase";
 import { useNotification } from "../context/NotificationContext";
@@ -263,6 +264,14 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
         </form>
 
         <div className="mt-6 pt-6 border-t border-volu-border space-y-2">
+          <Link
+            to="/categories"
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-volu-border text-sm font-semibold text-volu-ink hover:bg-volu-paper transition"
+          >
+            <LayoutGrid className="w-4 h-4 text-volu-emerald" />
+            Categorías
+          </Link>
           <Link
             to="/faq#instalar"
             onClick={onClose}

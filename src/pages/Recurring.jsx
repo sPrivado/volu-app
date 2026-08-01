@@ -215,17 +215,17 @@ export default function Recurring() {
       ) : null}
 
       <div className="max-w-2xl mx-auto">
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-volu-emerald mb-1">
-              Automatización
+              Cada mes, solo
             </p>
             <h1 className="font-display text-2xl md:text-3xl font-semibold">
               Recurrentes
             </h1>
-            <p className="text-sm text-volu-muted mt-1 max-w-md">
-              Sueldo, arriendo y suscripciones se registran solos el día que
-              elegiste. Aquí puedes editarlos o borrarlos.
+            <p className="text-sm text-volu-muted mt-1.5 max-w-md leading-relaxed">
+              Para lo que se repite: sueldo, arriendo, Netflix. Volu lo registra
+              el día que elijas, sin que lo escribas otra vez.
             </p>
           </div>
           <Link to="/add">
@@ -235,6 +235,15 @@ export default function Recurring() {
           </Link>
         </div>
 
+        <div className="mb-6 rounded-2xl border border-volu-emerald/20 bg-volu-emerald-soft/50 px-4 py-3.5 text-sm text-volu-ink/85 leading-relaxed">
+          <p className="font-semibold text-volu-ink mb-1">¿Cómo se crea uno?</p>
+          <p className="text-volu-muted">
+            Al agregar un movimiento, activa{" "}
+            <span className="font-semibold text-volu-ink">Cada mes</span>. Queda
+            en esta lista; aquí lo editas o borras.
+          </p>
+        </div>
+
         {loading ? (
           <div className="flex justify-center py-16 text-volu-muted">
             <Loader2 className="w-8 h-8 animate-spin text-volu-emerald" />
@@ -242,8 +251,12 @@ export default function Recurring() {
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-volu-border bg-white px-6 py-12 text-center">
             <RefreshCw className="w-8 h-8 text-volu-muted/50 mx-auto mb-3" />
-            <p className="text-sm text-volu-muted mb-4">
-              Aún no tienes movimientos recurrentes.
+            <p className="font-semibold text-volu-ink mb-1">
+              Aún no tienes recurrentes
+            </p>
+            <p className="text-sm text-volu-muted mb-5 max-w-xs mx-auto leading-relaxed">
+              Ejemplos: arriendo el día 5, sueldo el 30, Spotify el 1. Créalo
+              desde Nuevo movimiento.
             </p>
             <Link to="/add">
               <Button size="sm">
@@ -265,7 +278,7 @@ export default function Recurring() {
                       {r.description || r.categories?.name || "Recurrente"}
                     </p>
                     <p className="text-xs text-volu-muted">
-                      Día {r.day_of_month} ·{" "}
+                      Cada mes el día {r.day_of_month} ·{" "}
                       {r.categories?.name || "Sin categoría"}
                       {r.last_processed_date
                         ? ` · Último: ${r.last_processed_date}`

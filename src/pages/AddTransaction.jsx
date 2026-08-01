@@ -602,12 +602,21 @@ const AddTransaction = () => {
                   type="button"
                   onClick={() => setIsRecurring(!isRecurring)}
                   className={`px-4 py-3 rounded-xl border flex items-center gap-2 text-sm transition h-[52px] ${isRecurring ? "bg-volu-emerald-soft border-volu-emerald text-volu-emerald" : "bg-volu-paper border-volu-border text-volu-muted"}`}
+                  aria-pressed={isRecurring}
+                  title="Registrar este movimiento solo cada mes"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  {isRecurring ? "Mensual" : "Repetir"}
+                  {isRecurring ? "Cada mes" : "Repetir mes"}
                 </button>
               </div>
             </div>
+            {isRecurring ? (
+              <p className="text-xs text-volu-muted -mt-1 leading-relaxed">
+                Se guardará hoy y se repetirá solo el día{" "}
+                {new Date(date + "T00:00:00").getDate()} de cada mes. Lo
+                administras en Recurrentes.
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-3">

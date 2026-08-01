@@ -167,17 +167,22 @@ const Goals = () => {
         message="Si la borras, perderás el progreso registrado."
       />
 
-      <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-6 md:mb-12 gap-4">
         <div>
-          <h1 className="font-display text-4xl font-semibold text-volu-ink tracking-tight flex items-center gap-3">
-            <Target className="w-8 h-8 text-volu-emerald" /> Metas de Ahorro
+          <h1 className="font-display text-2xl md:text-4xl font-semibold text-volu-ink tracking-tight flex items-center gap-2.5">
+            <Target className="w-6 h-6 md:w-8 md:h-8 text-volu-emerald shrink-0" />{" "}
+            Metas de ahorro
           </h1>
-          <p className="text-volu-muted mt-2 text-lg">
-            Visualiza tus sueños y hazlos realidad.
+          <p className="text-volu-muted mt-1.5 text-sm md:text-lg max-w-md">
+            Define un objetivo, abona cuando puedas y mira el avance.
           </p>
         </div>
-        <Button size="lg" onClick={() => setShowModal(true)}>
-          <Plus className="w-5 h-5" /> Nueva Meta
+        <Button
+          size="lg"
+          className="w-full sm:w-auto shrink-0"
+          onClick={() => setShowModal(true)}
+        >
+          <Plus className="w-5 h-5" /> Nueva meta
         </Button>
       </div>
 
@@ -186,18 +191,19 @@ const Goals = () => {
           <Loader2 className="w-10 h-10 animate-spin text-volu-emerald" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8">
           {goals.map((goal) => {
             const progress = Math.min(
               (goal.current_amount / goal.target_amount) * 100,
               100,
             );
             const isCompleted = progress >= 100;
+            const ringColor = isCompleted ? "#0f766e" : "#0f766e";
 
             return (
               <div
                 key={goal.id}
-                className={`p-8 rounded-[32px] border relative overflow-hidden transition-all group shadow-[var(--volu-shadow)] ${
+                className={`p-5 md:p-8 rounded-2xl md:rounded-[32px] border relative overflow-hidden transition-all group shadow-[var(--volu-shadow)] ${
                   isCompleted
                     ? "bg-volu-emerald-soft border-volu-emerald/30"
                     : "bg-volu-surface border-volu-border hover:border-volu-emerald/30"
@@ -209,20 +215,21 @@ const Goals = () => {
                   </div>
                 )}
 
-                <div className="flex justify-between items-start mb-6 relative z-20">
-                  <div>
+                <div className="flex justify-between items-start gap-3 mb-4 md:mb-6 relative z-20">
+                  <div className="min-w-0">
                     <h3
-                      className="text-2xl font-semibold text-volu-ink mb-1 truncate max-w-[200px]"
+                      className="text-lg md:text-2xl font-semibold text-volu-ink mb-0.5 truncate"
                       title={goal.name}
                     >
                       {goal.name}
                     </h3>
-                    <div className="text-sm text-volu-muted flex items-center gap-2">
-                      <Trophy className="w-3 h-3" /> Meta: {currencySymbol}
+                    <div className="text-xs md:text-sm text-volu-muted flex items-center gap-1.5">
+                      <Trophy className="w-3 h-3 shrink-0" /> Meta:{" "}
+                      {currencySymbol}
                       {goal.target_amount.toLocaleString()}
                     </div>
                   </div>
-                  <div className="flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => openEdit(goal)}
                       className="p-2 rounded-lg bg-volu-paper border border-volu-border hover:bg-volu-emerald-soft hover:text-volu-emerald text-volu-muted transition cursor-pointer"
@@ -240,49 +247,50 @@ const Goals = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-center mb-8 relative">
+                {/* Mobile: compact row · Desktop: centered ring */}
+                <div className="flex md:flex-col items-center gap-4 md:gap-0 mb-4 md:mb-8">
                   <div
-                    className="w-40 h-40 rounded-full flex items-center justify-center relative z-10"
+                    className="w-20 h-20 md:w-40 md:h-40 rounded-full flex items-center justify-center relative z-10 shrink-0 md:mx-auto"
                     style={{
-                      background: `conic-gradient(${isCompleted ? "#0f766e" : "#6366f1"} ${progress}%, var(--color-volu-border, #e5e7eb) 0)`,
+                      background: `conic-gradient(${ringColor} ${progress}%, var(--color-volu-border, #e5e7eb) 0)`,
                     }}
                   >
-                    <div className="w-36 h-36 bg-volu-surface rounded-full flex flex-col items-center justify-center relative z-10 border border-volu-border">
-                      <span className="text-3xl font-bold text-volu-ink">
+                    <div className="w-[4.25rem] h-[4.25rem] md:w-36 md:h-36 bg-volu-surface rounded-full flex flex-col items-center justify-center relative z-10 border border-volu-border">
+                      <span className="text-lg md:text-3xl font-bold text-volu-ink tabular-nums">
                         {progress.toFixed(0)}%
                       </span>
-                      <span className="text-xs text-volu-muted uppercase tracking-widest mt-1">
+                      <span className="hidden md:block text-xs text-volu-muted uppercase tracking-widest mt-1">
                         Completado
                       </span>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex justify-between items-center mb-4">
-                  <div className="text-left">
-                    <span className="text-[10px] text-volu-muted uppercase tracking-widest block">
-                      Ahorrado
-                    </span>
-                    <span
-                      className={`text-xl font-mono ${
-                        isCompleted ? "text-volu-emerald" : "text-volu-ink"
-                      }`}
-                    >
-                      {currencySymbol}
-                      {goal.current_amount.toLocaleString()}
-                    </span>
-                  </div>
-                  {goal.deadline && (
-                    <div className="text-right">
+                  <div className="flex-1 md:w-full flex justify-between items-center gap-3 min-w-0">
+                    <div className="text-left min-w-0">
                       <span className="text-[10px] text-volu-muted uppercase tracking-widest block">
-                        Fecha Límite
+                        Ahorrado
                       </span>
-                      <span className="text-sm font-medium text-volu-ink flex items-center justify-end gap-1">
-                        <Calendar className="w-3 h-3" />{" "}
-                        {new Date(goal.deadline).toLocaleDateString()}
+                      <span
+                        className={`text-base md:text-xl font-mono tabular-nums ${
+                          isCompleted ? "text-volu-emerald" : "text-volu-ink"
+                        }`}
+                      >
+                        {currencySymbol}
+                        {goal.current_amount.toLocaleString()}
                       </span>
                     </div>
-                  )}
+                    {goal.deadline ? (
+                      <div className="text-right shrink-0">
+                        <span className="text-[10px] text-volu-muted uppercase tracking-widest block">
+                          Límite
+                        </span>
+                        <span className="text-xs md:text-sm font-medium text-volu-ink flex items-center justify-end gap-1">
+                          <Calendar className="w-3 h-3" />{" "}
+                          {new Date(goal.deadline).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
 
                 {!isCompleted &&
@@ -320,9 +328,9 @@ const Goals = () => {
                   ) : (
                     <button
                       onClick={() => setDepositGoalId(goal.id)}
-                      className="w-full py-4 rounded-2xl bg-volu-paper border border-volu-border text-volu-muted font-bold hover:bg-volu-emerald-soft hover:text-volu-emerald hover:border-volu-emerald/30 transition flex items-center justify-center gap-2 relative z-20"
+                      className="w-full py-3 md:py-4 rounded-xl md:rounded-2xl bg-volu-paper border border-volu-border text-volu-muted font-bold hover:bg-volu-emerald-soft hover:text-volu-emerald hover:border-volu-emerald/30 transition flex items-center justify-center gap-2 relative z-20"
                     >
-                      <TrendingUp className="w-4 h-4" /> Abonar Dinero
+                      <TrendingUp className="w-4 h-4" /> Abonar dinero
                     </button>
                   ))}
               </div>
@@ -330,13 +338,14 @@ const Goals = () => {
           })}
 
           {goals.length === 0 && (
-            <div className="col-span-full py-20 text-center border border-dashed border-volu-border rounded-[32px] bg-volu-surface px-6">
-              <Trophy className="w-16 h-16 text-volu-emerald/30 mx-auto mb-4" />
-              <h3 className="text-xl font-medium text-volu-ink">
+            <div className="col-span-full py-14 md:py-20 text-center border border-dashed border-volu-border rounded-2xl md:rounded-[32px] bg-volu-surface px-6">
+              <Trophy className="w-12 h-12 md:w-16 md:h-16 text-volu-emerald/30 mx-auto mb-4" />
+              <h3 className="text-lg md:text-xl font-medium text-volu-ink">
                 No tienes metas aún
               </h3>
-              <p className="text-volu-muted mb-5">
-                Comienza a ahorrar para algo grande hoy mismo.
+              <p className="text-sm text-volu-muted mb-5 max-w-sm mx-auto">
+                Ejemplos: llantas, viaje, fondo de emergencia. Crea una y abona
+                cuando puedas.
               </p>
               <Button type="button" onClick={() => setShowModal(true)}>
                 Crear meta
