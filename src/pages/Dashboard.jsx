@@ -14,6 +14,7 @@ import {
 import { checkAndProcessRecurring, countRecurringDueToday } from "../services/recurringService";
 import { getUserDisplayName } from "../lib/userDisplayName";
 import { ensureDefaultCategories } from "../lib/onboarding";
+import { localISODate } from "../lib/localDate";
 import {
   Calendar,
   Search,
@@ -324,7 +325,7 @@ const Dashboard = () => {
             );
           }
 
-          const tipKey = `volu_recurring_tip_${new Date().toISOString().slice(0, 10)}`;
+          const tipKey = `volu_recurring_tip_${localISODate()}`;
           if (localStorage.getItem(tipKey) !== "1") {
             const dueToday = await countRecurringDueToday();
             if (dueToday > 0) {
@@ -484,7 +485,7 @@ const Dashboard = () => {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localISODate();
       const baseDesc = t.description || t.categories?.name || "Movimiento";
       const description = / \(copia\)$/i.test(baseDesc)
         ? baseDesc

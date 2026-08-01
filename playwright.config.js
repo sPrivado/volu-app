@@ -37,9 +37,11 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
+        // Always start a fresh preview so `npm run build && playwright`
+        // does not reuse a stale server on :4173 from an older dist.
         command: `npm run preview -- --host 127.0.0.1 --port ${port}`,
         url: baseURL,
-        reuseExistingServer: !process.env.CI,
+        reuseExistingServer: process.env.PLAYWRIGHT_REUSE === "1",
         timeout: 120_000,
       },
 });

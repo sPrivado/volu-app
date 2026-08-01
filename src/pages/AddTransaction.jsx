@@ -30,6 +30,7 @@ import {
   normalizeReceiptAmount,
 } from "../lib/matchExpenseCategory";
 import { consumePendingReceiptScan } from "../lib/pendingReceiptScan";
+import { localISODate } from "../lib/localDate";
 
 const AddTransaction = () => {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ const AddTransaction = () => {
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(localISODate());
   const [category, setCategory] = useState("");
   const [isRecurring, setIsRecurring] = useState(false);
   const [categories, setCategories] = useState([]);

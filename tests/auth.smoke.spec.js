@@ -12,6 +12,7 @@ test.describe("smoke autenticado", () => {
     await page.addInitScript(() => {
       localStorage.setItem("volu_onboarding_dismissed", "1");
       localStorage.setItem("volu_beta_banner_dismissed", "1");
+      localStorage.setItem("volu_pwa_install_dismissed", "1");
     });
     await page.goto("/login");
     await page.getByLabel(/^Email$/i).fill(email);
