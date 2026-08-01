@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../services/supabase";
 import {
   BarChart3,
@@ -13,6 +13,7 @@ import {
   PieChart,
   Target,
   Plus,
+  Camera,
   Home,
   AlertCircle,
   RefreshCw,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { useNotification } from "../context/NotificationContext";
 import { feedbackMailto } from "../lib/support";
+import { stashPendingReceiptScan } from "../lib/pendingReceiptScan";
 
 const NAV_LINKS = [
   { to: "/dashboard", icon: BarChart3, label: "Dashboard" },
@@ -111,11 +113,13 @@ const NotificationsDropdown = ({ history, clearHistory }) => (
 );
 
 export default function Navbar({ onOpenSettings, userName = "" }) {
+  const navigate = useNavigate();
   const { unreadCount, history, markAllAsRead, clearHistory } =
     useNotification();
   const [showNotifications, setShowNotifications] = useState(false);
   const desktopNotifRef = useRef(null);
   const mobileNotifRef = useRef(null);
+  const fabScanRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -135,6 +139,34 @@ export default function Navbar({ onOpenSettings, userName = "" }) {
   const handleSignOut = () => supabase.auth.signOut();
   const displayName = userName || "Cuenta";
   const initial = displayName.charAt(0).toUpperCase();
+
+  const handleFabScan = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result;
+          if (typeof result !== "string") {
+            reject(new Error("No se pudo leer la imagen"));
+            return;
+          }
+          resolve(result.split(",")[1]);
+        };
+        reader.onerror = () => reject(new Error("Error leyendo archivo"));
+        reader.readAsDataURL(file);
+      });
+      stashPendingReceiptScan({
+        base64,
+        mimeType: file.type || "image/jpeg",
+      });
+      navigate("/add?scan=1");
+    } catch {
+      // stay on page; Add will show tip if needed
+    }
+  };
 
   return (
     <>
@@ -263,13 +295,24 @@ export default function Navbar({ onOpenSettings, userName = "" }) {
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-volu-surface/95 backdrop-blur-xl border-t border-volu-border px-4 py-3 z-50 flex justify-between items-center pb-safe">
         <MobileNavItem to="/dashboard" icon={Home} label="Inicio" />
         <MobileNavItem to="/budgets" icon={PieChart} label="Límites" />
-        <Link
-          to="/add"
-          aria-label="Nuevo movimiento"
-          className="bg-volu-emerald text-white p-4 rounded-full -mt-8 border-4 border-volu-paper shadow-[0_8px_24px_rgba(5,150,105,0.35)] active:scale-95 transition"
-        >
-          <Plus className="w-6 h-6" aria-hidden />
-        </Link>
+        <div className="relative -mt-8">
+          <input
+            ref={fabScanRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handleFabScan}
+          />
+          <button
+            type="button"
+            aria-label="Escanear recibo"
+            onClick={() => fabScanRef.current?.click()}
+            className="bg-volu-emerald text-white p-4 rounded-full border-4 border-volu-paper shadow-[0_8px_24px_rgba(5,150,105,0.35)] active:scale-95 transition"
+          >
+            <Camera className="w-6 h-6" aria-hidden />
+          </button>
+        </div>
         <MobileNavItem to="/goals" icon={Target} label="Metas" />
         <MobileNavItem to="/categories" icon={LayoutGrid} label="Categorías" />
       </nav>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "../services/supabase";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Camera,
@@ -25,12 +25,21 @@ import {
 } from "../lib/categoryIcons";
 import { sortCategoriesByUsage } from "../lib/categoryUsage";
 import { takeReceiptPhoto } from "../lib/nativeCamera";
+import {
+  matchExpenseCategory,
+  normalizeReceiptAmount,
+} from "../lib/matchExpenseCategory";
+import { consumePendingReceiptScan } from "../lib/pendingReceiptScan";
 
 const AddTransaction = () => {
   const navigate = useNavigate();
   const notify = useNotification();
+  const [searchParams] = useSearchParams();
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
+  const categoriesRef = useRef([]);
+  const scanBootRef = useRef(false);
+  const quickScan = searchParams.get("scan") === "1" || searchParams.get("scan") === "camera";
 
   const [txType, setTxType] = useState("expense"); // expense | income
   const [amount, setAmount] = useState("");
@@ -48,6 +57,8 @@ const AddTransaction = () => {
   const [showScanSource, setShowScanSource] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("help-circle");
+
+  categoriesRef.current = categories;
 
   const rankedCategories = useMemo(
     () => sortCategoriesByUsage(categories, usageTxs),
@@ -74,6 +85,24 @@ const AddTransaction = () => {
     const t = (selected.type || "expense").toLowerCase();
     if (t !== txType) setCategory("");
   }, [txType, category, categories]);
+
+  useEffect(() => {
+    if (!quickScan || scanBootRef.current) return;
+    if (!categories.length) return;
+    scanBootRef.current = true;
+
+    const pending = consumePendingReceiptScan();
+    if (pending?.base64) {
+      analyzeReceipt(pending.base64, pending.mimeType);
+      return;
+    }
+
+    const t = window.setTimeout(() => {
+      openCameraDirect();
+    }, 250);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- boot once when cats ready
+  }, [quickScan, categories.length]);
 
   const fetchCategories = async () => {
     const { data } = await supabase.from("categories").select("*");
@@ -158,6 +187,32 @@ const AddTransaction = () => {
     }
   };
 
+  const saveExpense = async ({
+    amount: amt,
+    category_id,
+    description: desc,
+    date: dateVal,
+    notes: notesVal = null,
+  }) => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("Sesión requerida");
+    const payload = {
+      user_id: user.id,
+      amount: parseFloat(amt),
+      description: desc || "Sin descripción",
+      notes: notesVal,
+      date: dateVal,
+      category_id,
+    };
+    if (!payload.amount || !payload.category_id) {
+      throw new Error("Falta el monto o la categoría");
+    }
+    const { error } = await supabase.from("transactions").insert([payload]);
+    if (error) throw error;
+  };
+
   const analyzeReceipt = async (base64Data, mimeType) => {
     setAnalyzing(true);
     try {
@@ -207,21 +262,40 @@ const AddTransaction = () => {
       }
       if (data?.error) throw new Error(data.error);
 
-      if (data.total) setAmount(String(data.total));
-      if (data.descripcion) setDescription(data.descripcion);
-      if (data.fecha) setDate(data.fecha);
+      const amt = normalizeReceiptAmount(data.total);
+      const desc = data.descripcion || "";
+      const dateVal = data.fecha || date;
+      const catId = matchExpenseCategory(
+        data.categoria_sugerida,
+        categoriesRef.current,
+        desc,
+      );
+
       setTxType("expense");
-      if (data.categoria_sugerida) {
-        const match = categories.find(
-          (c) =>
-            (c.type || "expense").toLowerCase() === "expense" &&
-            c.name
-              .toLowerCase()
-              .includes(data.categoria_sugerida.toLowerCase()),
-        );
-        if (match) setCategory(match.id);
+      if (amt) setAmount(amt);
+      if (desc) setDescription(desc);
+      if (data.fecha) setDate(data.fecha);
+      if (catId) setCategory(catId);
+
+      if (quickScan && amt && catId) {
+        await saveExpense({
+          amount: amt,
+          category_id: catId,
+          description: desc,
+          date: dateVal,
+        });
+        notify.success("Recibo escaneado y guardado");
+        navigate("/dashboard");
+        return;
       }
-      notify.success("¡Datos extraídos!");
+
+      if (!amt) {
+        notify.info("No leí el monto. Complétalo y elige categoría.");
+      } else if (!catId) {
+        notify.info("Datos listos. Elige una categoría y guarda.");
+      } else {
+        notify.success("¡Datos extraídos! Revisa y guarda.");
+      }
     } catch (error) {
       notify.error(error.message || "No pude leer la imagen. Intenta otra vez.");
     } finally {
@@ -264,20 +338,32 @@ const AddTransaction = () => {
     }
   };
 
-  const openScanPicker = async () => {
+  const openCameraDirect = async () => {
     if (analyzing) return;
     const native = await takeReceiptPhoto();
     if (native?.base64) {
       await analyzeReceipt(native.base64, native.mimeType || "image/jpeg");
       return;
     }
+    cameraInputRef.current?.click();
+  };
+
+  const openScanPicker = () => {
+    if (analyzing) return;
     setShowScanSource(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!amount || !category)
-      return notify.error("Falta el monto o la categoría");
+    if (!amount || !category) {
+      return notify.error(
+        !amount && !category
+          ? "Falta el monto y la categoría"
+          : !amount
+            ? "Falta el monto"
+            : "Elige una categoría",
+      );
+    }
 
     const selected = categories.find((c) => c.id === category);
     if (
@@ -291,32 +377,27 @@ const AddTransaction = () => {
 
     setLoading(true);
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      const payload = {
-        user_id: user.id,
-        amount: parseFloat(amount),
-        description: description || "Sin descripción",
-        notes: notes.trim() || null,
-        date,
+      await saveExpense({
+        amount,
         category_id: category,
-      };
-
-      const { error } = await supabase.from("transactions").insert([payload]);
-      if (error) throw error;
+        description,
+        date,
+        notes: notes.trim() || null,
+      });
 
       if (isRecurring) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         const dayOfMonth = new Date(date + "T00:00:00").getDate();
         const { error: recError } = await supabase
           .from("recurring_transactions")
           .insert([
             {
               user_id: user.id,
-              amount: payload.amount,
-              description: payload.description,
-              category_id: payload.category_id,
+              amount: parseFloat(amount),
+              description: description || "Sin descripción",
+              category_id: category,
               day_of_month: dayOfMonth,
               last_processed_date: date,
             },
@@ -336,8 +417,8 @@ const AddTransaction = () => {
 
       notify.success("¡Guardado!");
       navigate("/dashboard");
-    } catch {
-      notify.error("Error al guardar");
+    } catch (error) {
+      notify.error(error.message || "Error al guardar");
     } finally {
       setLoading(false);
     }
@@ -357,6 +438,13 @@ const AddTransaction = () => {
             Nuevo movimiento
           </h1>
         </div>
+
+        {quickScan && analyzing ? (
+          <div className="mb-6 rounded-2xl border border-volu-emerald/30 bg-volu-emerald-soft/40 px-4 py-3 text-sm text-volu-ink flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-volu-emerald shrink-0" />
+            Leyendo el recibo y guardándolo…
+          </div>
+        ) : null}
 
         <div className="bg-volu-surface border border-volu-border rounded-[28px] p-6 shadow-[var(--volu-shadow)]">
           <div className="mb-6 grid grid-cols-2 gap-2 p-1 bg-volu-paper rounded-2xl border border-volu-border">
@@ -532,7 +620,7 @@ const AddTransaction = () => {
             </Button>
 
             {txType === "expense" && (
-              <div>
+              <div className="flex flex-col gap-2">
                 <input
                   type="file"
                   ref={cameraInputRef}
@@ -551,7 +639,7 @@ const AddTransaction = () => {
                 <Button
                   variant="secondary"
                   className="w-full py-4"
-                  onClick={openScanPicker}
+                  onClick={openCameraDirect}
                   disabled={analyzing}
                 >
                   {analyzing ? (
@@ -565,6 +653,14 @@ const AddTransaction = () => {
                     </>
                   )}
                 </Button>
+                <button
+                  type="button"
+                  onClick={openScanPicker}
+                  disabled={analyzing}
+                  className="text-xs text-volu-muted hover:text-volu-emerald font-medium py-2"
+                >
+                  ¿Galería u otras opciones?
+                </button>
               </div>
             )}
           </div>
@@ -591,14 +687,10 @@ const AddTransaction = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-sm text-volu-muted mb-4">
-              Elige de dónde sacar la foto del ticket.
-            </p>
             <div className="flex flex-col gap-2">
               <Button
                 className="w-full !min-h-12"
                 onClick={() => {
-                  // Must click input in the same user gesture (iOS/Android).
                   cameraInputRef.current?.click();
                   setShowScanSource(false);
                 }}
