@@ -20,14 +20,18 @@ test.describe("smoke autenticado", () => {
     await page.getByRole("button", { name: /^Ingresar$/i }).click();
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
     // Espera a que termine el bootstrap (spinner); "Resumen" puede no estar en viewport móvil.
-    await expect(page.getByRole("button", { name: /CSV del mes/i })).toBeVisible({
+    await expect(page.getByRole("button", { name: /CSV \d{4}|CSV del mes/i })).toBeVisible({
       timeout: 30_000,
     });
   });
 
   test("dashboard muestra resumen tras login", async ({ page }) => {
-    await expect(page.getByText(/Te queda|Ingresos|Gastos/i).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /CSV del mes/i })).toBeVisible();
+    await expect(
+      page.getByText(/Disponible|Resultado del mes|Ingresos|Gastos/i).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /CSV \d{4}|CSV del mes/i }),
+    ).toBeVisible();
   });
 
   test("crear movimiento y verlo en el mes", async ({ page }) => {
@@ -57,9 +61,9 @@ test.describe("smoke autenticado", () => {
       .toBeGreaterThan(0);
   });
 
-  test("CSV del mes dispara descarga", async ({ page }) => {
+  test("CSV del período dispara descarga", async ({ page }) => {
     const downloadPromise = page.waitForEvent("download", { timeout: 10_000 });
-    await page.getByRole("button", { name: /CSV del mes/i }).click();
+    await page.getByRole("button", { name: /CSV \d{4}|CSV del mes/i }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.csv$/i);
   });

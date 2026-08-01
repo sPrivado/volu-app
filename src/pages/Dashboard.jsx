@@ -177,6 +177,8 @@ const Dashboard = () => {
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [showYearSummary, setShowYearSummary] = useState(false);
+  /** general = panorama del año (default); month = detalle de un mes */
+  const [viewMode, setViewMode] = useState("general");
 
   const currentMonthStr = monthKey(currentDate);
   const prevMonthStr = monthKey(shiftMonth(currentDate, -1));
@@ -395,22 +397,9 @@ const Dashboard = () => {
   const prevExpense = sumByType(prevMonthTransactions, "expense");
   const prevBalance = prevIncome - prevExpense;
 
-  const viewingLiveMonth = currentMonthStr === monthKey(new Date());
-  const prevMonthLabel = shiftMonth(currentDate, -1).toLocaleString("es-ES", {
-    month: "long",
-  });
-  const showPrevMonthNudge =
-    viewingLiveMonth &&
-    monthTransactions.length === 0 &&
-    prevMonthTransactions.length > 0;
-  const monthJustStarted =
-    viewingLiveMonth && monthTransactions.length === 0 && prevIncome + prevExpense > 0;
-
   const pctChange = (curr, prev) => {
     if (!prev && !curr) return null;
     if (!prev) return 100;
-    // Avoid scary “−100% vs mes ant.” on day 1 of an empty month.
-    if (monthJustStarted && curr === 0 && prev > 0) return null;
     return ((curr - prev) / Math.abs(prev)) * 100;
   };
 
@@ -419,7 +408,7 @@ const Dashboard = () => {
       ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100)
       : null;
 
-  // Last 12 months income vs expense
+  // Last 12 months income vs expense (chart)
   const yearTrend = useMemo(() => {
     const end = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
     return Array.from({ length: 12 }, (_, i) => {
@@ -437,12 +426,74 @@ const Dashboard = () => {
   const hasChartData = yearTrend.some((m) => m.ingresos > 0 || m.gastos > 0);
 
   const changeMonth = (offset) => setCurrentDate(shiftMonth(currentDate, offset));
+  const changeYear = (offset) =>
+    setCurrentDate(
+      new Date(currentDate.getFullYear() + offset, currentDate.getMonth(), 1),
+    );
+
+  const openMonthDetail = (year, monthIndex) => {
+    setCurrentDate(new Date(year, monthIndex, 1));
+    setViewMode("month");
+    setSearchTerm("");
+    setCategoryFilter("");
+    setActiveTab("resumen");
+  };
 
   const monthTitle = currentDate.toLocaleString("es-ES", {
     month: "long",
     year: "numeric",
   });
+  const yearKey = String(currentDate.getFullYear());
 
+  const yearTransactions = useMemo(
+    () =>
+      transactions
+        .filter((t) => (t.date || "").startsWith(yearKey))
+        .slice()
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    [transactions, yearKey],
+  );
+  const yearIncome = yearTransactions
+    .filter((t) => t.categories?.type === "income")
+    .reduce((s, t) => s + parseFloat(t.amount), 0);
+  const yearExpense = yearTransactions
+    .filter((t) => t.categories?.type === "expense")
+    .reduce((s, t) => s + parseFloat(t.amount), 0);
+  const yearBalance = yearIncome - yearExpense;
+
+  const yearMonths = useMemo(() => {
+    const y = currentDate.getFullYear();
+    return Array.from({ length: 12 }, (_, i) => {
+      const key = `${y}-${String(i + 1).padStart(2, "0")}`;
+      const txs = transactions.filter((t) => (t.date || "").startsWith(key));
+      const income = sumByType(txs, "income");
+      const expense = sumByType(txs, "expense");
+      return {
+        key,
+        monthIndex: i,
+        label: MONTH_SHORT[i],
+        income,
+        expense,
+        balance: income - expense,
+        count: txs.length,
+      };
+    });
+  }, [transactions, currentDate]);
+
+  const monthStartDate = `${currentMonthStr}-01`;
+  const carriedForward = useMemo(() => {
+    return transactions.reduce((acc, t) => {
+      if (!t.date || t.date >= monthStartDate) return acc;
+      const amt = parseFloat(t.amount) || 0;
+      if (t.categories?.type === "income") return acc + amt;
+      if (t.categories?.type === "expense") return acc - amt;
+      return acc;
+    }, 0);
+  }, [transactions, monthStartDate]);
+
+  const availableInMonth = carriedForward + monthlyBalance;
+  const isGeneral = viewMode === "general";
+  const scopeTransactions = isGeneral ? yearTransactions : monthTransactions;
   const requestDelete = (id) => setConfirmState({ show: true, id });
 
   const executeDelete = async () => {
@@ -522,9 +573,10 @@ const Dashboard = () => {
   };
 
   const exportCsv = () => {
+    const source = isGeneral ? yearTransactions : monthTransactions;
     const rows = [
       ["fecha", "descripcion", "nota", "categoria", "tipo", "monto"],
-      ...monthTransactions.map((t) => [
+      ...source.map((t) => [
         t.date,
         `"${(t.description || "").replace(/"/g, '""')}"`,
         `"${(t.notes || "").replace(/"/g, '""')}"`,
@@ -538,23 +590,13 @@ const Dashboard = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `volu-${currentMonthStr}.csv`;
+    a.download = isGeneral
+      ? `volu-${yearKey}.csv`
+      : `volu-${currentMonthStr}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    notify.success("CSV exportado");
+    notify.success(isGeneral ? `CSV ${yearKey} exportado` : "CSV del mes exportado");
   };
-
-  const yearKey = String(currentDate.getFullYear());
-  const yearTransactions = useMemo(
-    () => transactions.filter((t) => (t.date || "").startsWith(yearKey)),
-    [transactions, yearKey],
-  );
-  const yearIncome = yearTransactions
-    .filter((t) => t.categories?.type === "income")
-    .reduce((s, t) => s + parseFloat(t.amount), 0);
-  const yearExpense = yearTransactions
-    .filter((t) => t.categories?.type === "expense")
-    .reduce((s, t) => s + parseFloat(t.amount), 0);
 
   const exportCsvYear = () => {
     const rows = [
@@ -581,15 +623,15 @@ const Dashboard = () => {
 
   const categoryOptions = useMemo(() => {
     const map = new Map();
-    for (const t of monthTransactions) {
+    for (const t of scopeTransactions) {
       if (t.category_id && t.categories?.name) {
         map.set(t.category_id, t.categories.name);
       }
     }
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
-  }, [monthTransactions]);
+  }, [scopeTransactions]);
 
-  const listToRender = monthTransactions.filter((t) => {
+  const listToRender = scopeTransactions.filter((t) => {
     if (activeTab === "ingresos" && t.categories?.type !== "income")
       return false;
     if (activeTab === "gastos" && t.categories?.type !== "expense") return false;
@@ -611,77 +653,104 @@ const Dashboard = () => {
       ? `Ningún resultado para “${searchTerm.trim()}”`
       : "Ningún movimiento con ese filtro"
     : activeTab === "ingresos"
-      ? "Sin ingresos este mes"
+      ? isGeneral
+        ? "Sin ingresos en este año"
+        : "Sin ingresos en este período"
       : activeTab === "gastos"
-        ? "Sin gastos este mes"
-        : "Sin movimientos este mes";
-  const emptyTip =
-    !isSearchMiss && activeTab === "resumen"
-      ? showPrevMonthNudge
-        ? `Si te pagaron a fin de ${prevMonthLabel}, ese ingreso está en el mes anterior — úsalo con ← arriba.`
-        : "Tip: registra uno a mano o escanea un recibo en Agregar."
-      : null;
+        ? isGeneral
+          ? "Sin gastos en este año"
+          : "Sin gastos en este período"
+        : "Sin movimientos en este período";
 
   const focusBudget = budgetStatus[0] || null;
-  const savingsAmount = monthlyIncome - monthlyExpense;
 
-  const kpis = [
-    {
-      id: "ingresos",
-      label: "Ingresos",
-      value: fmtMoney(convert(monthlyIncome), symbol),
-      delta: pctChange(monthlyIncome, prevIncome),
-      sub: monthJustStarted ? "Mes nuevo — aún sin registrar" : undefined,
-      accent: "text-volu-emerald",
-      shell: "bg-emerald-50/80 border-volu-emerald/20",
-      hint: "Suma de todos los movimientos marcados como ingreso en el mes seleccionado.",
-    },
-    {
-      id: "gastos",
-      label: "Gastos",
-      value: fmtMoney(convert(monthlyExpense), symbol),
-      delta: pctChange(monthlyExpense, prevExpense),
-      sub: monthJustStarted ? "Mes nuevo — aún sin registrar" : undefined,
-      accent: "text-volu-rose",
-      shell: "bg-rose-50/80 border-volu-rose/20",
-      goodWhenUp: false,
-      hint: "Suma de todos los movimientos marcados como gasto en el mes seleccionado.",
-    },
-    {
-      id: "balance",
-      label: "Te queda",
-      value: fmtMoney(convert(monthlyBalance), symbol),
-      delta: pctChange(monthlyBalance, prevBalance),
-      accent:
-        monthlyBalance >= 0 ? "text-volu-emerald" : "text-volu-rose",
-      shell: "bg-sky-50/90 border-sky-700/15",
-      sub: "Ingresos − gastos del mes",
-      hint: "Lo que sobró (o faltó) este mes: ingresos menos gastos.",
-    },
-    {
-      id: "ahorro",
-      label: focusBudget ? "Presupuesto" : "Ahorro",
-      value: focusBudget
-        ? fmtMoney(convert(focusBudget.spent), symbol)
-        : monthlyIncome > 0
-          ? fmtMoney(convert(Math.max(0, savingsAmount)), symbol)
-          : "—",
-      delta: null,
-      accent: "text-volu-ink",
-      shell: "bg-amber-50/80 border-amber-600/15",
-      sub: focusBudget
-        ? `${Math.round(focusBudget.pct)}% de ${fmtMoney(convert(focusBudget.limit), symbol)} · ${focusBudget.name}`
-        : monthJustStarted
-          ? `En ${prevMonthLabel} sí hubo movimiento`
-          : savingsPct !== null
-            ? `${savingsPct}% del ingreso del mes`
-            : "Sin ingresos este mes",
-      hint: focusBudget
-        ? `Cuánto llevas gastado del límite “${focusBudget.name}”. El % es gasto ÷ tope.`
-        : "Dinero que no gastaste este mes. El % es esa cantidad respecto al ingreso.",
-    },
-  ];
-
+  const kpis = isGeneral
+    ? [
+        {
+          id: "ingresos",
+          label: "Ingresos",
+          value: fmtMoney(convert(yearIncome), symbol),
+          sub: `Año ${yearKey}`,
+          accent: "text-volu-emerald",
+          shell: "bg-emerald-50/80 border-volu-emerald/20",
+          hint: "Suma de ingresos registrados en el año seleccionado.",
+        },
+        {
+          id: "gastos",
+          label: "Gastos",
+          value: fmtMoney(convert(yearExpense), symbol),
+          sub: `Año ${yearKey}`,
+          accent: "text-volu-rose",
+          shell: "bg-rose-50/80 border-volu-rose/20",
+          hint: "Suma de gastos registrados en el año seleccionado.",
+        },
+        {
+          id: "disponible",
+          label: "Disponible",
+          value: fmtMoney(convert(yearBalance), symbol),
+          sub: "Ingresos − gastos del año",
+          accent: yearBalance >= 0 ? "text-volu-emerald" : "text-volu-rose",
+          shell: "bg-sky-50/90 border-sky-700/15",
+          hint: "Balance acumulado del año: ingresos menos gastos.",
+        },
+        {
+          id: "movimientos",
+          label: "Movimientos",
+          value: String(yearTransactions.length),
+          sub: `Registrados en ${yearKey}`,
+          accent: "text-volu-ink",
+          shell: "bg-amber-50/80 border-amber-600/15",
+          hint: "Cantidad de movimientos con fecha en el año seleccionado.",
+        },
+      ]
+    : [
+        {
+          id: "ingresos",
+          label: "Ingresos",
+          value: fmtMoney(convert(monthlyIncome), symbol),
+          delta: pctChange(monthlyIncome, prevIncome),
+          accent: "text-volu-emerald",
+          shell: "bg-emerald-50/80 border-volu-emerald/20",
+          hint: "Ingresos con fecha en el mes seleccionado.",
+        },
+        {
+          id: "gastos",
+          label: "Gastos",
+          value: fmtMoney(convert(monthlyExpense), symbol),
+          delta: pctChange(monthlyExpense, prevExpense),
+          accent: "text-volu-rose",
+          shell: "bg-rose-50/80 border-volu-rose/20",
+          goodWhenUp: false,
+          hint: "Gastos con fecha en el mes seleccionado.",
+        },
+        {
+          id: "resultado",
+          label: "Resultado del mes",
+          value: fmtMoney(convert(monthlyBalance), symbol),
+          delta: pctChange(monthlyBalance, prevBalance),
+          accent:
+            monthlyBalance >= 0 ? "text-volu-emerald" : "text-volu-rose",
+          shell: "bg-sky-50/90 border-sky-700/15",
+          sub: "Ingresos − gastos del mes",
+          hint: "Resultado solo del mes seleccionado, sin incluir períodos anteriores.",
+        },
+        {
+          id: "disponible",
+          label: "Disponible",
+          value: fmtMoney(convert(availableInMonth), symbol),
+          sub:
+            carriedForward !== 0
+              ? `Incluye saldo acumulado ${fmtMoney(convert(carriedForward), symbol)}`
+              : focusBudget
+                ? `${Math.round(focusBudget.pct)}% de ${fmtMoney(convert(focusBudget.limit), symbol)} · ${focusBudget.name}`
+                : savingsPct !== null
+                  ? `${savingsPct}% del ingreso del mes`
+                  : "Sin saldo previo",
+          accent: availableInMonth >= 0 ? "text-volu-ink" : "text-volu-rose",
+          shell: "bg-amber-50/80 border-amber-600/15",
+          hint: "Saldo acumulado hasta el inicio del mes más el resultado del mes.",
+        },
+      ];
   const card =
     "bg-white border border-volu-border rounded-2xl flex flex-col min-h-0 overflow-hidden shadow-[0_1px_2px_rgba(28,43,36,0.04)]";
 
@@ -707,26 +776,28 @@ const Dashboard = () => {
         </div>
       ) : (
         <div className="flex flex-col gap-5 md:gap-6 pb-4 w-full max-w-6xl mx-auto">
-          {/* Header — mes como señal primaria */}
+          {/* Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-1 mb-1">
                 <button
                   type="button"
-                  onClick={() => changeMonth(-1)}
+                  onClick={() =>
+                    isGeneral ? changeYear(-1) : changeMonth(-1)
+                  }
                   className="p-1.5 text-volu-muted hover:bg-volu-emerald-soft rounded-lg"
-                  aria-label="Mes anterior"
+                  aria-label={isGeneral ? "Año anterior" : "Mes anterior"}
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <p className="text-sm text-volu-ink/55 capitalize font-medium">
-                  {monthTitle}
+                  {isGeneral ? yearKey : monthTitle}
                 </p>
                 <button
                   type="button"
-                  onClick={() => changeMonth(1)}
+                  onClick={() => (isGeneral ? changeYear(1) : changeMonth(1))}
                   className="p-1.5 text-volu-muted hover:bg-volu-emerald-soft rounded-lg"
-                  aria-label="Mes siguiente"
+                  aria-label={isGeneral ? "Año siguiente" : "Mes siguiente"}
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -763,6 +834,38 @@ const Dashboard = () => {
                   </span>
                 </button>
               )}
+              <div
+                className="mt-3 flex gap-1 p-1 bg-volu-paper border border-volu-border rounded-xl w-fit"
+                role="tablist"
+                aria-label="Vista del resumen"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isGeneral}
+                  onClick={() => setViewMode("general")}
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    isGeneral
+                      ? "bg-volu-emerald text-white"
+                      : "text-volu-muted hover:text-volu-ink"
+                  }`}
+                >
+                  General
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isGeneral}
+                  onClick={() => setViewMode("month")}
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    !isGeneral
+                      ? "bg-volu-emerald text-white"
+                      : "text-volu-muted hover:text-volu-ink"
+                  }`}
+                >
+                  Por mes
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
@@ -780,9 +883,14 @@ const Dashboard = () => {
                 size="sm"
                 variant="secondary"
                 onClick={exportCsv}
-                title="Exporta solo el mes seleccionado"
+                title={
+                  isGeneral
+                    ? `Exporta movimientos de ${yearKey}`
+                    : "Exporta el mes seleccionado"
+                }
               >
-                <Download className="w-3.5 h-3.5" /> CSV del mes
+                <Download className="w-3.5 h-3.5" />{" "}
+                {isGeneral ? `CSV ${yearKey}` : "CSV del mes"}
               </Button>
               <Button
                 size="sm"
@@ -800,43 +908,7 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {showPrevMonthNudge ? (
-            <div className="rounded-2xl border border-volu-emerald/25 bg-volu-emerald-soft/60 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-volu-ink mb-0.5 capitalize">
-                  ¿Te pagaron a fin de {prevMonthLabel}?
-                </p>
-                <p className="text-xs sm:text-sm text-volu-muted leading-relaxed">
-                  Ese sueldo (y lo demás de{" "}
-                  <span className="capitalize">{prevMonthLabel}</span>) sigue
-                  en el mes anterior. Este mes empieza en cero hasta que
-                  registres algo nuevo.
-                  {prevIncome > 0 ? (
-                    <>
-                      {" "}
-                      En <span className="capitalize">{prevMonthLabel}</span>{" "}
-                      hubo{" "}
-                      <span className="font-semibold text-volu-ink">
-                        {fmtMoney(convert(prevIncome), symbol)}
-                      </span>{" "}
-                      de ingresos.
-                    </>
-                  ) : null}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                className="shrink-0 w-full sm:w-auto capitalize"
-                onClick={() => changeMonth(-1)}
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Ver {prevMonthLabel}
-              </Button>
-            </div>
-          ) : null}
-
-          {/* KPIs — montos completos; “Te queda” destacado; ahorro en $ */}
+          {/* KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             {kpis.map((kpi) => (
               <div
@@ -868,6 +940,93 @@ const Dashboard = () => {
             ))}
           </div>
 
+          {isGeneral ? (
+            <div className={`${card}`}>
+              <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3">
+                <SectionTitle hint="Resumen mensual del año. Selecciona un mes para ver sus movimientos en detalle.">
+                  Meses de {yearKey}
+                </SectionTitle>
+              </div>
+              <div className="border-t border-volu-border overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-white">
+                    <tr className="text-[10px] uppercase tracking-wider text-volu-muted border-b border-volu-border">
+                      <th className="px-4 sm:px-5 py-2.5 font-bold">Mes</th>
+                      <th className="px-2 py-2.5 font-bold text-right">
+                        Ingresos
+                      </th>
+                      <th className="px-2 py-2.5 font-bold text-right">
+                        Gastos
+                      </th>
+                      <th className="px-2 py-2.5 font-bold text-right">
+                        Balance
+                      </th>
+                      <th className="px-4 py-2.5 font-bold text-right hidden sm:table-cell">
+                        Mov.
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-volu-border">
+                    {yearMonths.map((m) => (
+                      <tr
+                        key={m.key}
+                        className="hover:bg-volu-paper/70 cursor-pointer"
+                        onClick={() =>
+                          openMonthDetail(currentDate.getFullYear(), m.monthIndex)
+                        }
+                      >
+                        <td className="px-4 sm:px-5 py-3 font-semibold text-volu-ink">
+                          {m.label}
+                        </td>
+                        <td className="px-2 py-3 text-right font-mono text-sm tabular-nums text-volu-emerald">
+                          {fmtMoney(convert(m.income), symbol)}
+                        </td>
+                        <td className="px-2 py-3 text-right font-mono text-sm tabular-nums text-volu-rose">
+                          {fmtMoney(convert(m.expense), symbol)}
+                        </td>
+                        <td
+                          className={`px-2 py-3 text-right font-mono text-sm tabular-nums font-semibold ${
+                            m.balance >= 0
+                              ? "text-volu-ink"
+                              : "text-volu-rose"
+                          }`}
+                        >
+                          {fmtMoney(convert(m.balance), symbol)}
+                        </td>
+                        <td className="px-4 py-3 text-right text-xs text-volu-muted hidden sm:table-cell">
+                          {m.count}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="px-4 sm:px-5 py-3 text-xs text-volu-muted border-t border-volu-border">
+                Selecciona un mes para consultar su detalle. Los movimientos no
+                se eliminan al cambiar de período.
+              </p>
+            </div>
+          ) : null}
+
+          {!isGeneral && !focusBudget && carriedForward !== 0 ? (
+            <div className="rounded-2xl border border-volu-border bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-volu-muted">
+                  Saldo acumulado
+                </p>
+                <p className="text-sm text-volu-ink/80">
+                  Balance hasta el inicio de este mes
+                </p>
+              </div>
+              <p
+                className={`font-display text-lg font-semibold tabular-nums ${
+                  carriedForward >= 0 ? "text-volu-emerald" : "text-volu-rose"
+                }`}
+              >
+                {fmtMoney(convert(carriedForward), symbol)}
+              </p>
+            </div>
+          ) : null}
           {/* Único gráfico — ancho completo */}
           <div className={`${card} p-4 sm:p-5`}>
             <div className="flex items-start justify-between gap-3 mb-3">
@@ -1001,8 +1160,17 @@ const Dashboard = () => {
           <div className={`${card}`}>
             <div className="flex flex-col gap-3 px-4 sm:px-5 pt-4 sm:pt-5 pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <SectionTitle hint="Movimientos del mes seleccionado. Las pestañas Resumen / Ingresos / Gastos solo filtran esta lista; no cambian los KPIs ni el gráfico.">
+                <SectionTitle
+                  hint={
+                    isGeneral
+                      ? "Movimientos del año seleccionado. Las pestañas filtran esta lista."
+                      : "Movimientos del mes seleccionado. Las pestañas filtran esta lista."
+                  }
+                >
                   Movimientos
+                  <span className="ml-2 text-sm font-sans font-medium text-volu-muted normal-case tracking-normal">
+                    {isGeneral ? yearKey : monthTitle}
+                  </span>
                 </SectionTitle>
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="relative">
@@ -1055,11 +1223,6 @@ const Dashboard = () => {
             {listToRender.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 border-t border-volu-border">
                 <p className="text-sm text-volu-muted">{emptyFilterLabel}</p>
-                {emptyTip ? (
-                  <p className="text-xs text-volu-muted/80 max-w-xs text-center">
-                    {emptyTip}
-                  </p>
-                ) : null}
                 {isSearchMiss ? (
                   <Button
                     type="button"
