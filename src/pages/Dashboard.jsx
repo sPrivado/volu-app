@@ -395,9 +395,22 @@ const Dashboard = () => {
   const prevExpense = sumByType(prevMonthTransactions, "expense");
   const prevBalance = prevIncome - prevExpense;
 
+  const viewingLiveMonth = currentMonthStr === monthKey(new Date());
+  const prevMonthLabel = shiftMonth(currentDate, -1).toLocaleString("es-ES", {
+    month: "long",
+  });
+  const showPrevMonthNudge =
+    viewingLiveMonth &&
+    monthTransactions.length === 0 &&
+    prevMonthTransactions.length > 0;
+  const monthJustStarted =
+    viewingLiveMonth && monthTransactions.length === 0 && prevIncome + prevExpense > 0;
+
   const pctChange = (curr, prev) => {
     if (!prev && !curr) return null;
     if (!prev) return 100;
+    // Avoid scary “−100% vs mes ant.” on day 1 of an empty month.
+    if (monthJustStarted && curr === 0 && prev > 0) return null;
     return ((curr - prev) / Math.abs(prev)) * 100;
   };
 
@@ -604,7 +617,9 @@ const Dashboard = () => {
         : "Sin movimientos este mes";
   const emptyTip =
     !isSearchMiss && activeTab === "resumen"
-      ? "Tip: registra uno a mano o escanea un recibo en Agregar."
+      ? showPrevMonthNudge
+        ? `Si te pagaron a fin de ${prevMonthLabel}, ese ingreso está en el mes anterior — úsalo con ← arriba.`
+        : "Tip: registra uno a mano o escanea un recibo en Agregar."
       : null;
 
   const focusBudget = budgetStatus[0] || null;
@@ -616,6 +631,7 @@ const Dashboard = () => {
       label: "Ingresos",
       value: fmtMoney(convert(monthlyIncome), symbol),
       delta: pctChange(monthlyIncome, prevIncome),
+      sub: monthJustStarted ? "Mes nuevo — aún sin registrar" : undefined,
       accent: "text-volu-emerald",
       shell: "bg-emerald-50/80 border-volu-emerald/20",
       hint: "Suma de todos los movimientos marcados como ingreso en el mes seleccionado.",
@@ -625,6 +641,7 @@ const Dashboard = () => {
       label: "Gastos",
       value: fmtMoney(convert(monthlyExpense), symbol),
       delta: pctChange(monthlyExpense, prevExpense),
+      sub: monthJustStarted ? "Mes nuevo — aún sin registrar" : undefined,
       accent: "text-volu-rose",
       shell: "bg-rose-50/80 border-volu-rose/20",
       goodWhenUp: false,
@@ -654,9 +671,11 @@ const Dashboard = () => {
       shell: "bg-amber-50/80 border-amber-600/15",
       sub: focusBudget
         ? `${Math.round(focusBudget.pct)}% de ${fmtMoney(convert(focusBudget.limit), symbol)} · ${focusBudget.name}`
-        : savingsPct !== null
-          ? `${savingsPct}% del ingreso del mes`
-          : "Sin ingresos este mes",
+        : monthJustStarted
+          ? `En ${prevMonthLabel} sí hubo movimiento`
+          : savingsPct !== null
+            ? `${savingsPct}% del ingreso del mes`
+            : "Sin ingresos este mes",
       hint: focusBudget
         ? `Cuánto llevas gastado del límite “${focusBudget.name}”. El % es gasto ÷ tope.`
         : "Dinero que no gastaste este mes. El % es esa cantidad respecto al ingreso.",
@@ -780,6 +799,42 @@ const Dashboard = () => {
               </Link>
             </div>
           </div>
+
+          {showPrevMonthNudge ? (
+            <div className="rounded-2xl border border-volu-emerald/25 bg-volu-emerald-soft/60 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-volu-ink mb-0.5 capitalize">
+                  ¿Te pagaron a fin de {prevMonthLabel}?
+                </p>
+                <p className="text-xs sm:text-sm text-volu-muted leading-relaxed">
+                  Ese sueldo (y lo demás de{" "}
+                  <span className="capitalize">{prevMonthLabel}</span>) sigue
+                  en el mes anterior. Este mes empieza en cero hasta que
+                  registres algo nuevo.
+                  {prevIncome > 0 ? (
+                    <>
+                      {" "}
+                      En <span className="capitalize">{prevMonthLabel}</span>{" "}
+                      hubo{" "}
+                      <span className="font-semibold text-volu-ink">
+                        {fmtMoney(convert(prevIncome), symbol)}
+                      </span>{" "}
+                      de ingresos.
+                    </>
+                  ) : null}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="shrink-0 w-full sm:w-auto capitalize"
+                onClick={() => changeMonth(-1)}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Ver {prevMonthLabel}
+              </Button>
+            </div>
+          ) : null}
 
           {/* KPIs — montos completos; “Te queda” destacado; ahorro en $ */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
