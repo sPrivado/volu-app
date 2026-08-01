@@ -473,7 +473,7 @@ const Landing = () => {
           <div className="landing-shell !py-14 md:!py-16">
             <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-16 items-start">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-volu-emerald mb-3">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#2dd4bf] mb-3">
                   Finanzas sin esfuerzo
                 </p>
                 <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight mb-4 text-volu-paper">
