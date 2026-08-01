@@ -74,7 +74,7 @@ export default function PwaInstallBanner() {
   return (
     <div
       role="status"
-      className="fixed bottom-24 left-4 right-4 z-99997 max-w-md mx-auto rounded-2xl border border-volu-border bg-volu-surface shadow-[var(--volu-shadow)] px-4 py-3 md:hidden"
+      className="fixed bottom-24 left-4 right-4 z-[99997] max-w-md mx-auto rounded-2xl border border-volu-border bg-volu-surface shadow-[var(--volu-shadow)] px-4 py-3 md:hidden"
     >
       <div className="flex items-start gap-3">
         <Smartphone
