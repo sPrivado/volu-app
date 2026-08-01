@@ -61,7 +61,7 @@ const COMPARE_ROWS = [
   {
     situation: "Usarlo en el teléfono",
     sheet: "Incómodo o en otro dispositivo",
-    volu: "Misma app en web y PWA",
+    volu: "Instálala sin APK ni tienda",
   },
 ];
 
@@ -541,7 +541,7 @@ const Landing = () => {
                     "Dashboard de ingresos, gastos y balance",
                     "Categorías, presupuestos y metas",
                     "Recibos con IA y recurrentes",
-                    "CSV y PWA en el teléfono",
+                    "Instálala en el teléfono (sin APK ni tienda)",
                   ].map((f) => (
                     <li key={f} className="flex gap-2">
                       <Check className="w-4 h-4 text-volu-emerald shrink-0 mt-0.5" />

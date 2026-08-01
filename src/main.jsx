@@ -8,6 +8,7 @@ import { AuthProvider } from "./context/AuthContext";
 import App from "./App.jsx";
 import { NotificationProvider } from "./context/NotificationContext.jsx";
 import PwaUpdateBanner from "./components/PwaUpdateBanner.jsx";
+import PwaInstallBanner from "./components/PwaInstallBanner.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { initSentry } from "./lib/sentry.js";
 
@@ -34,6 +35,7 @@ createRoot(document.getElementById("root")).render(
           <NotificationProvider>
             <App />
             <PwaUpdateBanner />
+            <PwaInstallBanner />
             <Analytics />
             <SpeedInsights />
           </NotificationProvider>

@@ -8,9 +8,11 @@ import {
   RefreshCw,
   UserPlus,
   AlertTriangle,
+  Smartphone,
 } from "lucide-react";
 import Button from "../components/ui/Button";
 import { LaptopFrame } from "../components/LandingProductShowcase";
+import PwaInstallGuide from "../components/PwaInstallGuide";
 import { SUPPORT_EMAIL, feedbackMailto } from "../lib/support";
 
 const STEPS = [
@@ -22,6 +24,13 @@ const STEPS = [
     icon: UserPlus,
   },
   {
+    title: "Instálala en el teléfono",
+    body: "Sin APK ni tienda: añádela a la pantalla de inicio desde Chrome o Safari.",
+    to: "/faq#instalar",
+    cta: "Ver cómo instalar",
+    icon: Smartphone,
+  },
+  {
     title: "Primeros pasos",
     body: "Categorías listas, un movimiento y (opcional) un presupuesto.",
     to: "/dashboard",
@@ -30,8 +39,8 @@ const STEPS = [
   },
   {
     title: "Escanea un recibo",
-    body: "En Agregar, sube una foto clara (jpeg, png o webp).",
-    to: "/add",
+    body: "En Agregar o con el botón cámara del menú, toma una foto clara.",
+    to: "/add?scan=1",
     cta: "Probar escaneo",
     icon: Camera,
   },
@@ -65,8 +74,8 @@ const LIMITS = [
     body: "La visualización no convierte montos de presupuestos ni metas.",
   },
   {
-    title: "PWA en beta",
-    body: "Pueden llegar cambios rápidos; usa Actualizar si aparece el aviso.",
+    title: "App en el teléfono",
+    body: "Hoy se instala como PWA (pantalla de inicio). Play Store / App Store vendrán después — no uses APKs de terceros.",
   },
 ];
 
@@ -217,9 +226,10 @@ export default function Beta() {
           </section>
 
           <aside
-            className="animate-fade-in-up lg:sticky lg:top-8"
+            className="animate-fade-in-up lg:sticky lg:top-8 space-y-6"
             style={{ animationDelay: "160ms" }}
           >
+            <PwaInstallGuide variant="compact" />
             <div className="rounded-[1.75rem] border border-volu-emerald/15 bg-volu-emerald-soft/40 px-6 py-7 backdrop-blur-sm">
               <div className="flex items-center gap-2 text-volu-emerald mb-3">
                 <AlertTriangle className="w-4 h-4" aria-hidden />

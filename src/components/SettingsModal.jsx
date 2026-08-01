@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   X,
   Save,
@@ -8,6 +9,7 @@ import {
   Trash2,
   Lock,
   MessageCircle,
+  Smartphone,
 } from "lucide-react";
 import { supabase } from "../services/supabase";
 import { useNotification } from "../context/NotificationContext";
@@ -260,7 +262,15 @@ const SettingsModal = ({ isOpen, onClose, onUpdate }) => {
           </Button>
         </form>
 
-        <div className="mt-6 pt-6 border-t border-volu-border">
+        <div className="mt-6 pt-6 border-t border-volu-border space-y-2">
+          <Link
+            to="/faq#instalar"
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-volu-border text-sm font-semibold text-volu-ink hover:bg-volu-paper transition"
+          >
+            <Smartphone className="w-4 h-4 text-volu-emerald" />
+            Instalar en el teléfono
+          </Link>
           <a
             href={feedbackMailto()}
             className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-volu-border text-sm font-semibold text-volu-ink hover:bg-volu-paper transition"

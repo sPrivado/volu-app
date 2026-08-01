@@ -1,11 +1,17 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import JsonLd, { faqPageSchema } from "../components/JsonLd";
+import PwaInstallGuide from "../components/PwaInstallGuide";
 
 const ITEMS = [
   {
     q: "¿Volu es gratis?",
     a: "Sí. Hoy todo lo disponible en la app es gratis y sin tarjeta.",
+  },
+  {
+    q: "¿Cómo instalo Volu en el teléfono?",
+    a: "No descargues un APK. En Android (Chrome): menú ⋮ → Instalar app o Añadir a la pantalla de inicio. En iPhone (Safari): Compartir → Añadir a pantalla de inicio. Queda con icono como una app. Las tiendas oficiales vendrán más adelante.",
   },
   {
     q: "¿Reemplaza mi hoja de cálculo?",
@@ -24,16 +30,25 @@ const ITEMS = [
     a: "La moneda en Ajustes es de visualización en el Dashboard (base COP). Presupuestos y metas muestran el símbolo local sin convertir montos guardados.",
   },
   {
-    q: "¿Habrá app nativa?",
-    a: "Primero estabilizamos la web/PWA. Luego planeamos una app con el mismo backend.",
+    q: "¿Habrá app en Play Store o App Store?",
+    a: "Más adelante. Hoy la forma oficial es la web instalable (PWA). Mismo Volu, sin archivos APK de terceros.",
   },
 ];
 
 export default function Faq() {
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return;
+    const id = hash.replace("#", "");
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hash]);
+
   return (
     <div className="min-h-dvh bg-volu-paper text-volu-ink">
       <JsonLd id="volu-faq-jsonld" data={faqPageSchema(ITEMS)} />
-      <div className="max-w-2xl mx-auto px-6 py-12">
+      <div className="max-w-4xl mx-auto px-6 py-12">
         <Link
           to="/"
           className="inline-flex items-center gap-2 text-sm text-volu-muted hover:text-volu-ink mb-8"
@@ -53,6 +68,11 @@ export default function Faq() {
           </a>
           .
         </p>
+
+        <div id="instalar" className="mb-10 scroll-mt-24">
+          <PwaInstallGuide />
+        </div>
+
         <ul className="space-y-6">
           {ITEMS.map((item) => (
             <li
